@@ -1,40 +1,169 @@
 CREATE DATABASE IF NOT EXISTS healthconnect CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE healthconnect;
-CREATE TABLE user (
-  id INT AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(50) NOT NULL, prenom VARCHAR(50) NOT NULL,
-  email VARCHAR(100) NOT NULL UNIQUE, identifiant VARCHAR(30) NOT NULL UNIQUE,
-  mot_de_passe VARCHAR(255) NOT NULL, role ENUM('patient','admin') NOT NULL DEFAULT 'patient'
+
+-- Table des utilisateurs (patients)
+CREATE TABLE IF NOT EXISTS user (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nom VARCHAR(50) NOT NULL,
+  prenom VARCHAR(50) NOT NULL,
+  email VARCHAR(100) NOT NULL UNIQUE,
+  identifiant VARCHAR(30) NOT NULL UNIQUE,
+  mot_de_passe VARCHAR(255) NOT NULL,
+  role ENUM('patient','admin') NOT NULL DEFAULT 'patient'
 ) ENGINE=InnoDB;
-CREATE TABLE groupe (
-  id INT AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(50) NOT NULL, description VARCHAR(300) NOT NULL, regles VARCHAR(500) NOT NULL,
-  statut ENUM('en_attente','approuve','rejete') NOT NULL DEFAULT 'en_attente', motif_rejet VARCHAR(200) NULL,
-  date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, id_createur INT NOT NULL,
+
+-- Table des groupes de soutien
+CREATE TABLE IF NOT EXISTS groupe (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nom VARCHAR(50) NOT NULL,
+  description VARCHAR(300) NOT NULL,
+  regles VARCHAR(500) NOT NULL,
+  statut ENUM('en_attente','approuve','rejete') NOT NULL DEFAULT 'approuve',
+  motif_rejet VARCHAR(200) NULL,
+  date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id_createur INT NOT NULL,
   FOREIGN KEY (id_createur) REFERENCES user(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
-CREATE TABLE membre_groupe (
-  id_user INT NOT NULL, id_groupe INT NOT NULL, date_adhesion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+-- Table des membres de groupe (avec gestion des demandes d'adhésion nécessitant l'acceptation de l'admin du groupe)
+CREATE TABLE IF NOT EXISTS membre_groupe (
+  id_user INT NOT NULL,
+  id_groupe INT NOT NULL,
+  statut ENUM('en_attente','accepte','refuse') NOT NULL DEFAULT 'accepte',
+  date_demande DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  date_adhesion DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_user, id_groupe),
   FOREIGN KEY (id_user) REFERENCES user(id) ON DELETE CASCADE,
   FOREIGN KEY (id_groupe) REFERENCES groupe(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
-CREATE TABLE invitation (
-  id INT AUTO_INCREMENT PRIMARY KEY, id_groupe INT NOT NULL, id_invite INT NOT NULL, id_inviteur INT NOT NULL,
-  statut ENUM('en_attente','accepte','refuse') NOT NULL DEFAULT 'en_attente', date_invitation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+-- Table des invitations
+CREATE TABLE IF NOT EXISTS invitation (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  id_groupe INT NOT NULL,
+  id_invite INT NOT NULL,
+  id_inviteur INT NOT NULL,
+  statut ENUM('en_attente','accepte','refuse') NOT NULL DEFAULT 'en_attente',
+  date_invitation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_inv (id_groupe, id_invite),
   FOREIGN KEY (id_groupe) REFERENCES groupe(id) ON DELETE CASCADE,
   FOREIGN KEY (id_invite) REFERENCES user(id) ON DELETE CASCADE,
   FOREIGN KEY (id_inviteur) REFERENCES user(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
--- Données de démonstration (mot de passe de tous les comptes : admin123)
-INSERT INTO user (nom,prenom,email,identifiant,mot_de_passe,role) VALUES
-('Admin','HealthConnect','admin@healthconnect.tn','admin','$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O','admin'),
-('Démo','Patient','patient@healthconnect.tn','patient1','$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O','patient'),
-('Ben Ali','Sarra','sarra@healthconnect.tn','sarra','$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O','patient'),
-('Mansour','Karim','karim@healthconnect.tn','karim','$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O','patient');
-INSERT INTO groupe (nom,description,regles,statut,motif_rejet,id_createur) VALUES
-('Vivre avec le diabète','Échanges entre patients sur le quotidien et les astuces.','Respecter les autres. Ne pas donner de conseil médical.','approuve',NULL,3),
-('Cuisine saine','Recettes et idées de repas équilibrés.','Partager des recettes. Rester bienveillant.','approuve',NULL,2),
-('Sport et santé','Se motiver et partager ses séances.','Respect et bienveillance entre membres.','en_attente',NULL,2),
-('Soutien après diagnostic','Accompagner les nouveaux patients.','Confidentialité des échanges entre membres.','rejete','Description trop vague, merci de préciser.',2),
-('Gestion du stress','Techniques de relaxation partagées.','Pas de publicité. Pas de conseil médical.','approuve',NULL,4);
-INSERT INTO membre_groupe (id_user,id_groupe) VALUES (3,1),(2,2),(2,3),(2,4),(4,5),(4,1);
+
+-- Table des publications (propres aux groupes)
+CREATE TABLE IF NOT EXISTS publication (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  titre VARCHAR(150) NOT NULL,
+  contenu TEXT NOT NULL,
+  categorie VARCHAR(50) NOT NULL DEFAULT 'Diabète',
+  type_publication ENUM('question', 'experience', 'conseil') NOT NULL DEFAULT 'question',
+  statut ENUM('publiee', 'masquee', 'supprimee') NOT NULL DEFAULT 'publiee',
+  date_publication DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id_utilisateur INT NOT NULL,
+  id_groupe INT NOT NULL,
+  FOREIGN KEY (id_utilisateur) REFERENCES user(id) ON DELETE CASCADE,
+  FOREIGN KEY (id_groupe) REFERENCES groupe(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Table des likes de publications
+CREATE TABLE IF NOT EXISTS publication_like (
+  id_publication INT NOT NULL,
+  id_user INT NOT NULL,
+  date_like DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id_publication, id_user),
+  FOREIGN KEY (id_publication) REFERENCES publication(id) ON DELETE CASCADE,
+  FOREIGN KEY (id_user) REFERENCES user(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Table des commentaires (avec support de réponse à un commentaire)
+CREATE TABLE IF NOT EXISTS commentaire (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  contenu TEXT NOT NULL,
+  date_commentaire DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id_publication INT NOT NULL,
+  id_utilisateur INT NOT NULL,
+  id_parent INT NULL DEFAULT NULL,
+  statut ENUM('publie', 'signale', 'supprime') NOT NULL DEFAULT 'publie',
+  FOREIGN KEY (id_publication) REFERENCES publication(id) ON DELETE CASCADE,
+  FOREIGN KEY (id_utilisateur) REFERENCES user(id) ON DELETE CASCADE,
+  FOREIGN KEY (id_parent) REFERENCES commentaire(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Table des likes de commentaires
+CREATE TABLE IF NOT EXISTS commentaire_like (
+  id_commentaire INT NOT NULL,
+  id_user INT NOT NULL,
+  date_like DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id_commentaire, id_user),
+  FOREIGN KEY (id_commentaire) REFERENCES commentaire(id) ON DELETE CASCADE,
+  FOREIGN KEY (id_user) REFERENCES user(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Table des signalements de commentaires
+CREATE TABLE IF NOT EXISTS commentaire_signalement (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  id_commentaire INT NOT NULL,
+  id_utilisateur INT NOT NULL,
+  motif VARCHAR(255) NOT NULL,
+  date_signalement DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (id_commentaire) REFERENCES commentaire(id) ON DELETE CASCADE,
+  FOREIGN KEY (id_utilisateur) REFERENCES user(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Données initiales
+INSERT INTO user (id, nom, prenom, email, identifiant, mot_de_passe, role) VALUES
+(1, 'Admin', 'THE MEDIX', 'admin@themedix.tn', 'admin', '$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O', 'admin'),
+(2, 'Démo', 'Patient', 'patient@themedix.tn', 'patient1', '$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O', 'patient'),
+(3, 'Ben Ali', 'Sarra', 'sarra@themedix.tn', 'sarra', '$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O', 'patient'),
+(4, 'Mansour', 'Karim', 'karim@themedix.tn', 'karim', '$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O', 'patient'),
+(5, 'Trabelsi', 'Amel', 'amel@themedix.tn', 'amel', '$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O', 'patient')
+ON DUPLICATE KEY UPDATE id=id;
+
+INSERT INTO groupe (id, nom, description, regles, statut, motif_rejet, id_createur) VALUES
+(1, 'Vivre avec le diabète', 'Échanges entre patients sur le quotidien, la glycémie et les astuces diététiques.', 'Respecter les autres. Ne pas donner de conseil médical non vérifié.', 'approuve', NULL, 3),
+(2, 'Cuisine saine & Diététique', 'Recettes équilibrées, idées de repas et substituts pour limiter le sucre.', 'Partager des recettes saines. Rester bienveillant et positif.', 'approuve', NULL, 2),
+(3, 'Sport et santé active', 'Se motiver mutuellement et partager ses séances d activité physique adaptée.', 'Respect, écoute et encouragement mutuel entre les membres.', 'approuve', NULL, 2),
+(4, 'Gestion du stress & Bien-être', 'Techniques de relaxation, sommeil de qualité et gestion des émotions.', 'Pas de publicité commerciale. Bienveillance obligatoire.', 'approuve', NULL, 4)
+ON DUPLICATE KEY UPDATE id=id;
+
+-- Adhésions acceptées et demandes en attente
+INSERT INTO membre_groupe (id_user, id_groupe, statut, date_demande, date_adhesion) VALUES
+(3, 1, 'accepte', NOW(), NOW()),
+(2, 1, 'accepte', NOW(), NOW()),
+(4, 1, 'accepte', NOW(), NOW()),
+(5, 1, 'en_attente', NOW(), NULL),
+(2, 2, 'accepte', NOW(), NOW()),
+(3, 2, 'accepte', NOW(), NOW()),
+(4, 2, 'en_attente', NOW(), NULL),
+(2, 3, 'accepte', NOW(), NOW()),
+(4, 3, 'accepte', NOW(), NOW()),
+(4, 4, 'accepte', NOW(), NOW()),
+(2, 4, 'accepte', NOW(), NOW())
+ON DUPLICATE KEY UPDATE statut=VALUES(statut);
+
+-- Publications de démonstration dans les groupes
+INSERT INTO publication (id, titre, contenu, categorie, type_publication, statut, id_utilisateur, id_groupe) VALUES
+(1, 'Comment gérer les fringales de sucre en soirée ?', 'Depuis mon diagnostic récent de diabète de type 2, je ressens de fortes envies de sucré vers 21h. Quelles sont vos alternatives saines qui n impactent pas trop la glycémie ?', 'Diabète', 'question', 'publiee', 2, 1),
+(2, 'Mon astuce pour stabiliser la glycémie le matin', 'Après 2 ans d ajustements, un petit-déjeuner riche en protéines et fibres (oeufs, avocat, pain complet) a divisé par deux mes pics du matin.', 'Nutrition', 'conseil', 'publiee', 3, 1),
+(3, 'Reprise progressive de la marche rapide', 'Je partage mon expérience : commencer par 15 minutes de marche après le repas du midi m a énormément aidé pour la digestion et la forme générale.', 'Sport', 'experience', 'publiee', 4, 1),
+(4, 'Recette de gâteau aux pommes sans sucre ajouté', 'Voici une recette délicieuse à base de compote de pommes maison et de cannelle, validée par mon nutritionniste !', 'Nutrition', 'conseil', 'publiee', 2, 2)
+ON DUPLICATE KEY UPDATE id=id;
+
+-- Likes sur publications
+INSERT INTO publication_like (id_publication, id_user) VALUES
+(1, 3), (1, 4), (2, 2), (2, 4), (3, 2), (4, 3)
+ON DUPLICATE KEY UPDATE id_publication=id_publication;
+
+-- Commentaires
+INSERT INTO commentaire (id, contenu, id_publication, id_utilisateur, id_parent, statut) VALUES
+(1, 'Les amandes et les noix sont d excellents coupe-faims à index glycémique très bas.', 1, 3, NULL, 'publie'),
+(2, 'Une infusion à la cannelle m aide beaucoup aussi pour calmer les envies de sucre.', 1, 4, NULL, 'publie'),
+(3, 'Tout à fait d accord avec Karim, la cannelle est très efficace !', 1, 2, 2, 'publie'),
+(4, 'Merci pour ce conseil sur les protéines, je vais tester dès demain.', 2, 2, NULL, 'publie')
+ON DUPLICATE KEY UPDATE id=id;
+
+-- Likes sur commentaires
+INSERT INTO commentaire_like (id_commentaire, id_user) VALUES
+(1, 2), (2, 2), (2, 3)
+ON DUPLICATE KEY UPDATE id_commentaire=id_commentaire;
