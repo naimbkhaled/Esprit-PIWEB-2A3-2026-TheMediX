@@ -1,0 +1,13 @@
+MediX Care – Gestion du suivi glycémique (PHP MVC / PDO)
+
+1. Copier le dossier "medix_glycemie" dans C:\wamp64\www\
+2. Démarrer WAMP, ouvrir phpMyAdmin > Importer > database.sql
+3. Front office : http://localhost/medix_glycemie/
+   Back office  : http://localhost/medix_glycemie/admin/
+Config BD : config/config.php (root / sans mot de passe par défaut)
+
+Fonctionnalités intégrées :
+- Design Nébula Care (mode clair / sombre, timeline, bouclier d'équilibre glycémique)
+- Graphiques SVG (tendance, anneau, barres par moment, donut)
+- Confirmation SweetAlert personnalisée lors des suppressions
+- Contrôle de saisie exclusivement en JavaScript et PHP (aucune validation HTML5)
