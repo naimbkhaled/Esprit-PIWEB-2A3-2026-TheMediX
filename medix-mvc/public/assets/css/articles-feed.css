@@ -1,0 +1,147 @@
+/* ===== Flux d'articles (style "feed") — complète medix-article-template.css ===== */
+.feed-wrap{max-width:1100px;margin:0 auto;padding:36px 24px 80px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px;align-items:start}
+.feed-head h1{margin:0 0 4px;font-size:clamp(1.8rem,4vw,2.5rem);font-weight:800;color:var(--teal-900);letter-spacing:-.02em;line-height:1.15}
+.feed-head p{margin:0 0 20px;color:var(--accent);font-weight:700}
+
+.feed-search{display:flex;gap:10px;margin-bottom:16px}
+.feed-search input{flex:1;font:inherit;font-weight:600;color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:11px 18px;background:#fff;min-width:0}
+.feed-search input:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.feed-search .btn{border:0;cursor:pointer;font-family:inherit}
+
+.feed-sort{display:flex;gap:8px;margin-bottom:18px}
+.feed-sort a{padding:7px 16px;border-radius:999px;font-weight:700;font-size:.9rem;color:var(--ink);background:var(--tint)}
+.feed-sort a:hover{text-decoration:none;filter:brightness(.97)}
+.feed-sort a.on{background:var(--teal-900);color:#fff}
+
+/* ----- Carte d'article ----- */
+.post{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr) auto;background:#fff;border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;transition:box-shadow .2s,border-color .2s}
+.post:hover{border-color:var(--accent);box-shadow:0 8px 24px rgba(9,72,82,.1)}
+.vote{background:var(--tint);display:flex;flex-direction:column;align-items:center;padding-top:14px;gap:2px;position:relative;z-index:2}
+.vote__btn{border:0;background:none;cursor:pointer;font-size:1.15rem;color:var(--muted);padding:4px 10px;border-radius:8px;line-height:1}
+.vote__btn:hover{background:#fff;color:var(--accent)}
+.vote__btn.on{color:var(--accent);background:#fff}
+.vote__count{font-weight:800;font-size:.95rem;color:var(--teal-900)}
+
+.post__body{padding:16px 20px;min-width:0}
+.post__meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.82rem;color:var(--muted);margin-bottom:6px}
+.post__title{margin:0 0 6px;font-size:1.25rem;line-height:1.3;font-weight:800;color:var(--teal-900)}
+.post__title a{color:inherit}
+.post__title a:hover{color:var(--accent);text-decoration:none}
+.post__title a::after{content:"";position:absolute;inset:0;z-index:1}  /* toute la carte est cliquable */
+.post__excerpt{margin:0;font-size:.95rem;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.post__meta .chip{position:relative;z-index:2}
+
+.post__thumb{width:140px;margin:14px 14px 14px 0;border-radius:12px;overflow:hidden;background:linear-gradient(135deg,var(--accent),var(--teal-900));display:flex;align-items:center;justify-content:center;font-size:2.2rem}
+.post__thumb img{width:100%;height:100%;object-fit:cover}
+
+/* ----- Pastilles de catégories ----- */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--tint);color:var(--teal-900);font-weight:700;font-size:.9rem}
+.chip:hover{text-decoration:none;background:var(--line)}
+.chip.on{background:var(--accent);color:#fff}
+.chip--sm{padding:2px 10px;font-size:.78rem;color:var(--accent);font-weight:800}
+
+/* ----- Colonne latérale ----- */
+.feed-side{position:sticky;top:96px}
+.side-box{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.side-box h3{margin:0 0 12px;font-size:1.05rem;font-weight:800;color:var(--accent)}
+.feed-side .toc-card{margin-top:20px}
+
+.empty{background:var(--tint);border-radius:var(--radius);padding:28px;text-align:center;color:var(--teal-900)}
+
+/* ----- Page article : "À lire aussi" ----- */
+.related-title{margin:48px 0 14px;font-size:1.3rem;font-weight:800;color:var(--teal-900)}
+.related{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px}
+.related__card{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--teal-900);font-size:.95rem;line-height:1.35}
+.related__card:hover{border-color:var(--accent);text-decoration:none;box-shadow:0 8px 24px rgba(9,72,82,.1)}
+.related__emoji{font-size:1.6rem}
+.related__cat{color:var(--accent);font-size:.8rem;font-weight:800}
+
+@media(max-width:860px){
+  .feed-wrap{grid-template-columns:1fr;gap:24px;padding-top:24px}
+  .feed-side{position:static;order:-1}
+  .feed-side .toc-card{display:none}
+  .related{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .post{grid-template-columns:48px minmax(0,1fr)}
+  .post__thumb{display:none}
+}
+
+/* ===== Flux Nébula / MediX ===== */
+.feed-wrap {
+  max-width: 1180px;
+  padding: 38px 28px 72px;
+  grid-template-columns: minmax(0,1fr) 292px;
+  gap: 32px;
+}
+.feed-wrap > main {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 1px 2px rgba(30,43,55,.04), 0 14px 34px -22px rgba(30,43,55,.18);
+}
+.feed-head h1 { color: var(--teal-900); letter-spacing: -.04em; }
+.feed-head p { color: var(--accent); }
+.feed-search input {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafb;
+  font-weight: 600;
+  height: 44px;
+}
+.feed-search input:focus { outline: 3px solid color-mix(in oklab, var(--accent) 15%, transparent); border-color: var(--accent); }
+.feed-search .btn {
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), #4778df);
+  height: 44px;
+  padding: 0 18px;
+}
+.feed-sort { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.feed-sort a { border-radius: 10px; background: #f4f7fa; color: #667285; }
+.feed-sort a.on { background: var(--teal-900); color: #fff; }
+
+.post {
+  grid-template-columns: 52px minmax(0,1fr) 138px;
+  border-radius: 15px;
+  border-color: var(--line);
+  margin-bottom: 12px;
+  box-shadow: none;
+}
+.post:hover { border-color: #cbdfe1; box-shadow: 0 10px 26px -18px rgba(22,42,54,.32); }
+.vote { background: #f7fafb; }
+.post__body { padding: 15px 18px; }
+.post__title { font-size: 1.12rem; color: var(--teal-900); }
+.post__title a::after { display: none; }
+.post__excerpt { color: #667285; }
+.post__thumb { width: 112px; height: 82px; align-self: center; border-radius: 12px; background: linear-gradient(135deg, var(--accent), #4778df); }
+.chip { border-radius: 999px; }
+.chip--sm { background: #edf7f7; color: var(--accent); }
+.feed-side { top: 104px; }
+.side-box {
+  border-radius: 18px;
+  border-color: var(--line);
+  padding: 18px;
+  box-shadow: 0 1px 2px rgba(30,43,55,.04), 0 14px 34px -24px rgba(30,43,55,.18);
+}
+.side-box h3 { color: var(--teal-900); font-size: 1rem; }
+.side-box .chip { background: #f4f7fa; color: #667285; font-size: .82rem; padding: 6px 11px; }
+.side-box .chip.on { background: #edf7f7; color: var(--accent); }
+.toc-card { border-radius: 16px; background: linear-gradient(135deg, var(--accent), #4778df); }
+.toc-card .btn { background: #fff; color: var(--teal-900); box-shadow: none; }
+.empty { background: #f5f8fa; border: 1px solid var(--line); }
+
+@media(max-width:860px){
+  .feed-wrap { grid-template-columns:1fr; padding:24px 16px 56px; gap:16px; }
+  .feed-wrap > main { padding:18px; }
+  .feed-side { position:static; order:0; }
+  .feed-side .toc-card { display:block; }
+}
+@media(max-width:560px){
+  .post { grid-template-columns:48px minmax(0,1fr); }
+  .post__thumb { display:none; }
+  .feed-search { flex-direction:column; }
+  .feed-search .btn { width:100%; }
+}
