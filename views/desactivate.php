@@ -1,13 +1,13 @@
 <?php
 /**
- * views/deactivate.php
+ * views/desactivate.php
  * Expects: $errors (array), $csrfToken (string)
  */
 ob_start();
 ?>
 <div class="container">
-    <h1>Deactivate my account</h1>
-    <p>Your account will be disabled and you will be logged out. You will no longer be able to log in.</p>
+    <h1>Désactiver mon compte</h1>
+    <p>Votre compte sera désactivé et vous serez déconnecté. Vous ne pourrez plus vous connecter.</p>
 
     <?php if (!empty($errors)): ?>
         <div class="alert alert-error">
@@ -17,19 +17,21 @@ ob_start();
         </div>
     <?php endif; ?>
 
-    <form method="POST" action="index.php?action=deactivate"
-          onsubmit="return confirm('Are you sure you want to deactivate your account?');">
+    <form method="POST" action="index.php?action=deactivate" class="js-confirm-delete"
+          data-title="Confirmation"
+          data-text="Voulez-vous vraiment désactiver votre compte ?"
+          data-confirm="Confirmer">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
-        <label for="password">Confirm your password</label>
-        <input type="password" id="password" name="password" required autocomplete="current-password">
+        <label for="password">Confirmez votre mot de passe</label>
+        <input type="password" id="password" name="password" autocomplete="current-password">
 
-        <button type="submit">Deactivate my account</button>
+        <button type="submit">Désactiver mon compte</button>
     </form>
 
-    <div class="switch-link"><a href="index.php?action=dashboard">Cancel</a></div>
+    <div class="switch-link"><a href="index.php?action=dashboard">Annuler</a></div>
 </div>
 <?php
 $content = ob_get_clean();
-$title = 'Deactivate account - MyApp';
+$title = 'Désactiver le compte - The MediX';
 require __DIR__ . '/layout.php';

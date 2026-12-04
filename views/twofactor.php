@@ -5,10 +5,10 @@
 ob_start();
 ?>
 <div class="container">
-    <h1>Two-factor authentication</h1>
+    <h1>Authentification à deux facteurs (2FA)</h1>
 
     <?php if (!empty($_GET['done'])): ?>
-        <div class="alert alert-success">Settings updated.</div>
+        <div class="alert alert-success">Paramètres mis à jour.</div>
     <?php endif; ?>
 
     <?php if (!empty($errors)): ?>
@@ -20,33 +20,33 @@ ob_start();
     <?php endif; ?>
 
     <?php if ($user->isTwoFactorEnabled()): ?>
-        <p><span class="badge badge-user">2FA is ON</span></p>
+        <p><span class="badge badge-user">2FA activée</span></p>
         <form method="POST" action="index.php?action=2fa">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="do" value="disable">
-            <label for="password">Password</label>
-            <input type="password" id="password" name="password" required autocomplete="current-password">
-            <label for="code">Current 6-digit code</label>
-            <input type="text" id="code" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6">
-            <button type="submit">Disable 2FA</button>
+            <label for="password">Mot de passe</label>
+            <input type="password" id="password" name="password" autocomplete="current-password">
+            <label for="code">Code à 6 chiffres actuel</label>
+            <input type="text" id="code" name="code" inputmode="numeric">
+            <button type="submit">Désactiver la 2FA</button>
         </form>
     <?php else: ?>
-        <p>1. Open your authenticator app and add an account <strong>manually</strong> with this key:</p>
+        <p>1. Ouvrez votre application d'authentification et ajoutez un compte <strong>manuellement</strong> avec cette clé :</p>
         <p><code><?= htmlspecialchars(implode(' ', str_split($secret, 4)), ENT_QUOTES, 'UTF-8') ?></code></p>
-        <p style="font-size:12px">Type: time-based. Link: <?= htmlspecialchars($otpauth, ENT_QUOTES, 'UTF-8') ?></p>
-        <p>2. Enter the code the app shows to confirm:</p>
+        <p style="font-size:12px">Type : basé sur le temps (TOTP). Lien : <?= htmlspecialchars($otpauth, ENT_QUOTES, 'UTF-8') ?></p>
+        <p>2. Saisissez le code affiché par l'application pour confirmer :</p>
         <form method="POST" action="index.php?action=2fa">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="do" value="enable">
-            <label for="code">6-digit code</label>
-            <input type="text" id="code" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6">
-            <button type="submit">Enable 2FA</button>
+            <label for="code">Code à 6 chiffres</label>
+            <input type="text" id="code" name="code" inputmode="numeric">
+            <button type="submit">Activer la 2FA</button>
         </form>
     <?php endif; ?>
 
-    <div class="switch-link"><a href="index.php?action=dashboard">Back</a></div>
+    <div class="switch-link"><a href="index.php?action=<?= htmlspecialchars(AuthController::homeAction(), ENT_QUOTES, 'UTF-8') ?>">Retour</a></div>
 </div>
 <?php
 $content = ob_get_clean();
-$title = 'Two-factor - MyApp';
+$title = 'Double authentification - The MediX';
 require __DIR__ . '/layout.php';

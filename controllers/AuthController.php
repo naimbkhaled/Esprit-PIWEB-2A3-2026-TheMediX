@@ -49,33 +49,38 @@ public function register(array $post): array
 {
 $errors = [];
 if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-$errors[] = "Invalid security token. Please try again.";
+$errors[] = "Jeton de sécurité invalide. Veuillez réessayer.";
 return $errors;
 } 
-$username = trim($post['username'] ?? '');
-$email = trim($post['email'] ?? '');
-$password = $post['password'] ?? '';
-$passwordConfirm = $post['password_confirm'] ?? '';
-if ($username === '' || $email === '' || $password === '') {
-$errors[] = "All fields are required.";
+$username = trim((string) ($post['username'] ?? ''));
+$email = trim((string) ($post['email'] ?? ''));
+$password = (string) ($post['password'] ?? '');
+$passwordConfirm = (string) ($post['password_confirm'] ?? '');
+if ($username === '') {
+$errors[] = "Le nom d'utilisateur est obligatoire.";
+} elseif (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {
+$errors[] = "Le nom d'utilisateur doit contenir entre 3 et 50 caractères (lettres, chiffres, _ ou -).";
 }
-if (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {
-$errors[] = "Username must be 3 to 50 characters (letters, digits, _ or -).";
+if ($email === '') {
+$errors[] = "L'adresse e-mail est obligatoire.";
+} elseif (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+$errors[] = "Adresse e-mail invalide.";
 }
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-$errors[] = "Invalid email address.";
+if ($password === '') {
+$errors[] = "Le mot de passe est obligatoire.";
+} elseif (strlen($password) < 8) {
+$errors[] = "Le mot de passe doit contenir au moins 8 caractères.";
 }
-if (strlen($password) < 8) {
-$errors[] = "Password must be at least 8 characters long.";
-}
-if ($password !== $passwordConfirm) {
-$errors[] = "Passwords do not match.";
+if ($passwordConfirm === '') {
+$errors[] = "La confirmation du mot de passe est obligatoire.";
+} elseif ($password !== $passwordConfirm) {
+$errors[] = "Les mots de passe ne correspondent pas.";
 }
 if (!empty($errors)) {
 return $errors;
 }
 if ($this->existsByEmailOrUsername($email, $username)) {
-$errors[] = "This email or username is already taken.";
+$errors[] = "Cette adresse e-mail ou ce nom d'utilisateur est déjà utilisé.";
 return $errors;
  }
  // Secure password hashing (bcrypt via password_hash)
@@ -87,7 +92,7 @@ $user->setEmail($email);
 $user->setPassword($hashedPassword);
 $user->setRole('user');
 if (!$this->insertUser($user)) {
-$errors[] = "An error occurred while creating your account.";
+$errors[] = "Une erreur est survenue lors de la création de votre compte.";
 }
 return $errors; // empty array = success
 }
@@ -105,23 +110,27 @@ public function login(array $post): array
 {
 $errors = [];
 if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-$errors[] = "Invalid security token. Please try again.";
+$errors[] = "Jeton de sécurité invalide. Veuillez réessayer.";
 return $errors;
 } 
-$email = trim($post['email'] ?? '');
-$password = $post['password'] ?? '';
+$email = trim((string) ($post['email'] ?? ''));
+$password = (string) ($post['password'] ?? '');
 if ($email === '' || $password === '') {
-$errors[] = "Please enter your email and password.";
+$errors[] = "Veuillez saisir votre adresse e-mail et votre mot de passe.";
+return $errors;
+}
+if (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+$errors[] = "Adresse e-mail invalide.";
 return $errors;
 }
 $user = $this->findByEmail($email);
 // Deliberately generic message (never reveal whether the email exists)
 if (!$user || !password_verify($password, $user->getPassword())) {
-$errors[] = "Incorrect email or password.";
+$errors[] = "Adresse e-mail ou mot de passe incorrect.";
 return $errors;
 }
 if (!$user->isActive()) {
-    $errors[] = "This account has been deactivated.";
+    $errors[] = "Ce compte a été désactivé.";
     return $errors;
 }
 if ($user->isTwoFactorEnabled()) {
@@ -154,6 +163,11 @@ $params['httponly']
 );
 }
 session_destroy();
+}
+public static function homeAction(): string
+{
+    $r = $_SESSION['role'] ?? '';
+    return $r === 'admin' ? 'admin_overview' : ($r === 'doctor' ? 'doctor' : 'dashboard');
 }
 // ==============================================================
 // USER SPACE (frontoffice)
@@ -190,7 +204,7 @@ public static function requireRole(string $role): void
 self::requireAuth();
 if (($_SESSION['role'] ?? null) !== $role) {
 http_response_code(403);
-die('Access denied: you do not have the required permissions.');
+die('Accès refusé : vous n\'avez pas les permissions requises.');
 }
 }
 // ==============================================================
@@ -229,7 +243,7 @@ $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 return $_SESSION['csrf_token'];
 }
-private function verifyCsrfToken(?string $token): bool
+public function verifyCsrfToken(?string $token): bool
 {
 if (!$token || empty($_SESSION['csrf_token'])) {
 return false;
@@ -245,25 +259,30 @@ public function deactivateAccount(int $id, array $post): array
     $errors = [];
 
     if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-        $errors[] = "Invalid security token. Please try again.";
+        $errors[] = "Jeton de sécurité invalide. Veuillez réessayer.";
         return $errors;
     }
 
     $user = $this->findById($id);
     if (!$user) {
-        $errors[] = "Account not found.";
+        $errors[] = "Compte introuvable.";
         return $errors;
     }
 
     // Prevent the admin from locking themselves out
     if ($user->getRole() === 'admin') {
-        $errors[] = "An administrator account cannot be deactivated here.";
+        $errors[] = "Un compte administrateur ne peut pas être désactivé ici.";
         return $errors;
     }
 
     // Ask for the password again before a sensitive action
-    if (!password_verify($post['password'] ?? '', $user->getPassword())) {
-        $errors[] = "Incorrect password.";
+    $password = (string) ($post['password'] ?? '');
+    if ($password === '') {
+        $errors[] = "Le mot de passe est obligatoire.";
+        return $errors;
+    }
+    if (!password_verify($password, $user->getPassword())) {
+        $errors[] = "Mot de passe incorrect.";
         return $errors;
     }
 
@@ -367,11 +386,15 @@ public function getOtpauthUri(UserModel $user, string $secret): string
 public function enableTwoFactor(int $id, array $post): array
 {
     if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-        return ["Invalid security token. Please try again."];
+        return ["Jeton de sécurité invalide. Veuillez réessayer."];
+    }
+    $code = trim((string) ($post['code'] ?? ''));
+    if (!preg_match('/^\d{6}$/', $code)) {
+        return ["Le code doit contenir exactement 6 chiffres."];
     }
     $secret = $_SESSION['2fa_setup_secret'] ?? '';
-    if (!$this->verifyTotp($secret, (string) ($post['code'] ?? ''))) {
-        return ["Invalid code. Check your app and try again."];
+    if (!$this->verifyTotp($secret, $code)) {
+        return ["Code invalide. Vérifiez votre application et réessayez."];
     }
     $stmt = $this->db->prepare(
         'UPDATE users SET two_factor_secret = :s, two_factor_enabled = 1 WHERE id = :id'
@@ -384,14 +407,22 @@ public function enableTwoFactor(int $id, array $post): array
 public function disableTwoFactor(int $id, array $post): array
 {
     if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-        return ["Invalid security token. Please try again."];
+        return ["Jeton de sécurité invalide. Veuillez réessayer."];
+    }
+    $password = (string) ($post['password'] ?? '');
+    $code = trim((string) ($post['code'] ?? ''));
+    if ($password === '') {
+        return ["Le mot de passe est obligatoire."];
+    }
+    if (!preg_match('/^\d{6}$/', $code)) {
+        return ["Le code doit contenir exactement 6 chiffres."];
     }
     $user = $this->findById($id);
-    if (!$user || !password_verify($post['password'] ?? '', $user->getPassword())) {
-        return ["Incorrect password."];
+    if (!$user || !password_verify($password, $user->getPassword())) {
+        return ["Mot de passe incorrect."];
     }
-    if (!$this->verifyTotp($user->getTwoFactorSecret(), (string) ($post['code'] ?? ''))) {
-        return ["Invalid code."];
+    if (!$this->verifyTotp($user->getTwoFactorSecret(), $code)) {
+        return ["Code invalide."];
     }
     $stmt = $this->db->prepare(
         'UPDATE users SET two_factor_secret = NULL, two_factor_enabled = 0 WHERE id = :id'
@@ -404,22 +435,27 @@ public function disableTwoFactor(int $id, array $post): array
 public function verifyTwoFactorLogin(array $post): array
 {
     if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-        return ["Invalid security token. Please try again."];
+        return ["Jeton de sécurité invalide. Veuillez réessayer."];
     }
     if (!self::hasPendingTwoFactor() || time() - ($_SESSION['pending_2fa_time'] ?? 0) > 300) {
         $this->clearPendingTwoFactor();
-        return ["Session expired. Please log in again."];
+        return ["Session expirée. Veuillez vous reconnecter."];
     }
     $_SESSION['pending_2fa_attempts'] = ($_SESSION['pending_2fa_attempts'] ?? 0) + 1;
     if ($_SESSION['pending_2fa_attempts'] > 5) {
         $this->clearPendingTwoFactor();
-        return ["Too many attempts. Please log in again."];
+        return ["Trop de tentatives. Veuillez vous reconnecter."];
+    }
+
+    $code = trim((string) ($post['code'] ?? ''));
+    if (!preg_match('/^\d{6}$/', $code)) {
+        return ["Le code doit contenir exactement 6 chiffres."];
     }
 
     $user = $this->findById((int) $_SESSION['pending_2fa_user_id']);
     if (!$user || !$user->isActive() || !$user->isTwoFactorEnabled()
-        || !$this->verifyTotp($user->getTwoFactorSecret(), (string) ($post['code'] ?? ''))) {
-        return ["Invalid code."];
+        || !$this->verifyTotp($user->getTwoFactorSecret(), $code)) {
+        return ["Code invalide."];
     }
 
     $this->clearPendingTwoFactor();
@@ -457,12 +493,15 @@ private function sendMail(string $to, string $subject, string $body): bool
 public function requestPasswordReset(array $post): array
 {
     if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-        return ["Invalid security token. Please try again."];
+        return ["Jeton de sécurité invalide. Veuillez réessayer."];
     }
 
-    $email = trim($post['email'] ?? '');
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        return ["Invalid email address."];
+    $email = trim((string) ($post['email'] ?? ''));
+    if ($email === '') {
+        return ["L'adresse e-mail est obligatoire."];
+    }
+    if (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ["Adresse e-mail invalide."];
     }
 
     $user = $this->findByEmail($email);
@@ -489,11 +528,11 @@ public function requestPasswordReset(array $post): array
 
         $this->sendMail(
             $user->getEmail(),
-            'Reset your password',
-            "Hello " . $user->getUsername() . ",\n\n"
-            . "Click this link to choose a new password (valid for 1 hour):\n"
+            'Réinitialisation de votre mot de passe',
+            "Bonjour " . $user->getUsername() . ",\n\n"
+            . "Cliquez sur ce lien pour choisir un nouveau mot de passe (valable 1 heure) :\n"
             . $link . "\n\n"
-            . "If you did not ask for this, ignore this email."
+            . "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail."
         );
     }
 
@@ -520,22 +559,26 @@ public function resetPassword(string $token, array $post): array
     $errors = [];
 
     if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
-        return ["Invalid security token. Please try again."];
+        return ["Jeton de sécurité invalide. Veuillez réessayer."];
     }
 
     $userId = $this->validateResetToken($token);
     if ($userId === null) {
-        return ["This link is invalid or has expired."];
+        return ["Ce lien est invalide ou a expiré."];
     }
 
-    $password        = $post['password'] ?? '';
-    $passwordConfirm = $post['password_confirm'] ?? '';
+    $password        = (string) ($post['password'] ?? '');
+    $passwordConfirm = (string) ($post['password_confirm'] ?? '');
 
-    if (strlen($password) < 8) {
-        $errors[] = "Password must be at least 8 characters long.";
+    if ($password === '') {
+        $errors[] = "Le mot de passe est obligatoire.";
+    } elseif (strlen($password) < 8) {
+        $errors[] = "Le mot de passe doit contenir au moins 8 caractères.";
     }
-    if ($password !== $passwordConfirm) {
-        $errors[] = "Passwords do not match.";
+    if ($passwordConfirm === '') {
+        $errors[] = "La confirmation du mot de passe est obligatoire.";
+    } elseif ($password !== $passwordConfirm) {
+        $errors[] = "Les mots de passe ne correspondent pas.";
     }
     if (!empty($errors)) {
         return $errors;

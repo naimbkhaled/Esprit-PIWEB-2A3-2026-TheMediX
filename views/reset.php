@@ -3,7 +3,7 @@
 ob_start();
 ?>
 <div class="container">
-    <h1>Choose a new password</h1>
+    <h1>Choisir un nouveau mot de passe</h1>
 
     <?php if (!empty($errors)): ?>
         <div class="alert alert-error">
@@ -18,19 +18,20 @@ ob_start();
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
 
-            <label for="password">New password (min. 8 characters)</label>
-            <input type="password" id="password" name="password" required autocomplete="new-password">
+            <label for="password">Nouveau mot de passe (8 caractères min.)</label>
+            <input type="password" id="password" name="password" autocomplete="new-password">
 
-            <label for="password_confirm">Confirm password</label>
-            <input type="password" id="password_confirm" name="password_confirm" required autocomplete="new-password">
+            <label for="password_confirm">Confirmer le mot de passe</label>
+            <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password">
 
-            <button type="submit">Change password</button>
+            <button type="submit">Changer le mot de passe</button>
         </form>
     <?php else: ?>
-        <div class="switch-link"><a href="index.php?action=forgot">Request a new link</a></div>
+        <div class="alert alert-error">Ce lien est invalide ou a expiré.</div>
+        <div class="switch-link"><a href="index.php?action=forgot">Demander un nouveau lien</a></div>
     <?php endif; ?>
 </div>
 <?php
 $content = ob_get_clean();
-$title = 'Reset password - MyApp';
+$title = 'Réinitialiser le mot de passe - The MediX';
 require __DIR__ . '/layout.php';

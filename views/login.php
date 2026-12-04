@@ -1,24 +1,30 @@
 <?php
 /**
- * views/login.php  (Geeks UI design)
+ * views/login.php
  * Expects: $errors (array), $csrfToken (string)
- * Standalone page: it does NOT use layout.php
  */
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sign in - MyApp</title>
+    <title>Connexion - The MediX</title>
 
-    <script src="assets/js/vendors/darkMode.js"></script>
+    <script src="assets/js/theme-toggle.js?v=3"></script>
     <link href="assets/fonts/feather/feather.css" rel="stylesheet" />
     <link href="assets/libs/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet" />
     <link href="assets/libs/simplebar/dist/simplebar.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="assets/css/theme.min.css">
+    <link rel="stylesheet" href="assets/css/nebula.css?v=3">
 </head>
 <body>
+<div class="auth-theme-wrap">
+  <button class="ib" id="theme" type="button" title="Mode clair / sombre" aria-label="Mode clair / sombre">
+    <i class="bi bi-moon m"></i>
+    <i class="bi bi-sun s"></i>
+  </button>
+</div>
 <main>
   <section class="container d-flex flex-column vh-100">
     <div class="row align-items-center justify-content-center g-0 h-lg-100 py-8">
@@ -27,10 +33,14 @@
           <div class="card-body p-6 d-flex flex-column gap-4">
 
             <div class="d-flex flex-column gap-1">
-              <h1 class="mb-0 fw-bold">Sign in</h1>
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="logo"><i class="bi bi-heart-pulse-fill"></i></span>
+                <span class="fw-bold fs-5">The MediX <small class="fw-medium">Santé</small></span>
+              </div>
+              <h1 class="mb-0 fw-bold">Connexion</h1>
               <span>
-                Don’t have an account?
-                <a href="index.php?action=register" class="ms-1">Sign up</a>
+                Vous n'avez pas encore de compte ?
+                <a href="index.php?action=register" class="ms-1">Créer un compte</a>
               </span>
             </div>
 
@@ -44,38 +54,39 @@
             <?php endif; ?>
 
             <?php if (!empty($_GET['registered'])): ?>
-              <div class="alert alert-success mb-0">Account created successfully, you can now log in.</div>
+              <div class="alert alert-success mb-0">Compte créé avec succès, vous pouvez maintenant vous connecter.</div>
             <?php endif; ?>
             <?php if (!empty($_GET['reset'])): ?>
-              <div class="alert alert-success mb-0">Password changed, you can now log in.</div>
+              <div class="alert alert-success mb-0">Mot de passe modifié, vous pouvez maintenant vous connecter.</div>
             <?php endif; ?>
             <?php if (!empty($_GET['deactivated'])): ?>
-              <div class="alert alert-success mb-0">Your account has been deactivated.</div>
+              <div class="alert alert-success mb-0">Votre compte a bien été désactivé.</div>
             <?php endif; ?>
 
-            <!-- Form -->
+            <!-- Formulaire -->
             <form method="POST" action="index.php?action=login">
               <input type="hidden" name="csrf_token"
                      value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
               <div class="mb-3">
-                <label for="email" class="form-label">Email address</label>
-                <input type="email" id="email" class="form-control" name="email"
-                       placeholder="Email address here" required autocomplete="email" />
+                <label for="email" class="form-label">Adresse e-mail</label>
+                <input type="text" id="email" class="form-control" name="email"
+                       placeholder="exemple@domaine.com" autocomplete="email"
+                       value="<?= htmlspecialchars($old['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>" />
               </div>
 
               <div class="mb-3">
-                <label for="password" class="form-label">Password</label>
+                <label for="password" class="form-label">Mot de passe</label>
                 <input type="password" id="password" class="form-control" name="password"
-                       placeholder="**************" required autocomplete="current-password" />
+                       placeholder="**************" autocomplete="current-password" />
               </div>
 
               <div class="d-flex justify-content-end mb-4">
-                <a href="index.php?action=forgot">Forgot your password?</a>
+                <a href="index.php?action=forgot">Mot de passe oublié ?</a>
               </div>
 
               <div class="d-grid">
-                <button type="submit" class="btn btn-primary">Sign in</button>
+                <button type="submit" class="btn btn-primary">Se connecter</button>
               </div>
             </form>
 

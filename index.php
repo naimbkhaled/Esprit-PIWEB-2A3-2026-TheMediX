@@ -17,14 +17,21 @@ header('X-Frame-Options: DENY'); // anti clickjacking
 header('X-Content-Type-Options: nosniff'); // prevents MIME-sniffing
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'"); // limits XSS
+
 require_once __DIR__ . '/controllers/AuthController.php';
 $authController = new AuthController();
+require_once __DIR__ . '/controllers/AdminController.php';
+$adminCtl = new AdminController($authController);
+require_once __DIR__ . '/controllers/MedicalController.php';
+$medical = new MedicalController($authController);
+require_once __DIR__ . '/controllers/DoctorController.php';
+$doctorCtl = new DoctorController($authController);
 $action = $_GET['action'] ?? 'home';
 switch ($action) {
     // ---------------- REGISTER ----------------
 case 'register':
 if (AuthController::isAuthenticated()) {
-header('Location: index.php?action=dashboard');
+header('Location: index.php?action=' . AuthController::homeAction());
 exit;
 }
 $errors = [];
@@ -47,18 +54,20 @@ break;*/
 // ---------------- LOGIN ----------------
 case 'login':
 if (AuthController::isAuthenticated()) {
-header('Location: index.php?action=dashboard');
+header('Location: index.php?action=' . AuthController::homeAction());
 exit;
 }
 $errors = [];
+$old = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $errors = $authController->login($_POST);
+$old = ['email' => $_POST['email'] ?? ''];
 if (empty($errors)) {
     if (AuthController::hasPendingTwoFactor()) {
         header('Location: index.php?action=verify2fa');
         exit;
     }
-    $redirect = ($_SESSION['role'] ?? '') === 'admin' ? 'admin' : 'dashboard';
+    $redirect = AuthController::homeAction();
     header('Location: index.php?action=' . $redirect);
     exit;
 }
@@ -76,7 +85,12 @@ exit;
 
 // ---------------- USER SPACE (role: user - frontoffice) ----------------
 case 'dashboard':
+case 'profile':
 AuthController::requireAuth();
+if (in_array($_SESSION['role'] ?? '', ['admin', 'doctor'], true)) {
+    header('Location: index.php?action=' . AuthController::homeAction());
+    exit;
+}
 $user = $authController->findById((int) $_SESSION['user_id']);
 if (!$user || !$user->isActive()) {
 $authController->logout();
@@ -100,8 +114,10 @@ break;
 // ---------------- HOME ----------------
 case 'home':
 if (AuthController::isAuthenticated()) {
-header('Location: index.php?action=' . (($_SESSION['role'] ?? '') ===
-'admin' ? 'admin' : 'dashboard'));
+/*header('Location: index.php?action=' . (($_SESSION['role'] ?? '') ===
+'admin' ? 'admin' : 'dashboard'));*/
+header('Location: index.php?action=' . AuthController::homeAction());
+exit;
 } else {
 header('Location: index.php?action=login');
 }
@@ -126,7 +142,7 @@ case 'deactivate':
 // ---------------- 2FA: SECOND LOGIN STEP ----------------
 case 'verify2fa':
     if (AuthController::isAuthenticated()) {
-        header('Location: index.php?action=dashboard');
+        header('Location: index.php?action=' . AuthController::homeAction());
         exit;
     }
     if (!AuthController::hasPendingTwoFactor()) {
@@ -137,7 +153,7 @@ case 'verify2fa':
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors = $authController->verifyTwoFactorLogin($_POST);
         if (empty($errors)) {
-            $redirect = ($_SESSION['role'] ?? '') === 'admin' ? 'admin' : 'dashboard';
+            $redirect = AuthController::homeAction();
             header('Location: index.php?action=' . $redirect);
             exit;
         }
@@ -179,13 +195,15 @@ case '2fa':
 // ---------------- FORGOT PASSWORD ----------------
 case 'forgot':
     if (AuthController::isAuthenticated()) {
-        header('Location: index.php?action=dashboard');
+        header('Location: index.php?action=' . AuthController::homeAction());
         exit;
     }
     $errors = [];
+    $old = [];
     $sent = false;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors = $authController->requestPasswordReset($_POST);
+        $old = ['email' => $_POST['email'] ?? ''];
         $sent = empty($errors);
     }
     $csrfToken = $authController->getCsrfToken();
@@ -195,7 +213,7 @@ case 'forgot':
 // ---------------- RESET PASSWORD ----------------
 case 'reset':
     if (AuthController::isAuthenticated()) {
-        header('Location: index.php?action=dashboard');
+        header('Location: index.php?action=' . AuthController::homeAction());
         exit;
     }
     $errors = [];
@@ -212,8 +230,317 @@ case 'reset':
     require __DIR__ . '/views/reset.php';
     break;
 
+
+
+    // ---------------- MEDICAL RECORD ----------------
+case 'dossier':
+    AuthController::requireAuth();
+    if (($_SESSION['role'] ?? '') === 'doctor') {
+    header('Location: index.php?action=doctor');
+    exit;
+}
+    $user = $authController->findById((int) $_SESSION['user_id']);
+    if (!$user || !$user->isActive()) {
+        $authController->logout();
+        header('Location: index.php?action=login');
+        exit;
+    }
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $errors = $medical->saveDossier($user->getId(), $_POST);
+        if (empty($errors)) {
+            header('Location: index.php?action=dossier&saved=dossier');
+            exit;
+        }
+    }
+    $dossier         = $medical->findDossierByUser($user->getId());
+    $antecedentCount = $dossier ? count($medical->getAntecedents($dossier->getId())) : 0;
+    $csrfToken       = $authController->getCsrfToken();
+    $consultations = $dossier ? $medical->getConsultations($dossier->getId()) : [];
+    require __DIR__ . '/views/dossier.php';
+    break;
+
+// ---------------- ANTECEDENT: SAVE (add or edit) ----------------
+case 'antecedent_save':
+    AuthController::requireAuth();
+    if (($_SESSION['role'] ?? '') === 'doctor') {
+    header('Location: index.php?action=doctor');
+    exit;
+}
+    $dossier = $medical->findDossierByUser((int) $_SESSION['user_id']);
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$dossier) {
+    header('Location: index.php?action=dossier');   // no record yet: stays on dossier
+    exit;
+}
+    $wasEdit = (int) ($_POST['id'] ?? 0) > 0;
+    $errors  = $medical->saveAntecedent($dossier->getId(), $_POST);
+if (empty($errors)) {
+    header('Location: index.php?action=antecedents&saved=' . ($wasEdit ? 'updated' : 'added'));
+} else {
+    $_SESSION['flash_errors'] = $errors;
+    header('Location: index.php?action=' . ($wasEdit ? 'antecedent_edit&id=' . (int) $_POST['id'] : 'antecedents'));
+}
+exit;
+
+// ---------------- ANTECEDENT: EDIT FORM ----------------
+case 'antecedent_edit':
+    AuthController::requireAuth();
+    if (($_SESSION['role'] ?? '') === 'doctor') {
+    header('Location: index.php?action=doctor');
+    exit;
+}
+    $dossier = $medical->findDossierByUser((int) $_SESSION['user_id']);
+    $antecedent = $dossier ? $medical->findAntecedent((int) ($_GET['id'] ?? 0), $dossier->getId()) : null;
+    if (!$antecedent) {
+        // antecedent_edit, when the antecedent isn't found
+header('Location: index.php?action=antecedents');
+exit;
+    }
+    $errors = $_SESSION['flash_errors'] ?? [];
+    unset($_SESSION['flash_errors']);
+    $csrfToken = $authController->getCsrfToken();
+    require __DIR__ . '/views/antecedent_edit.php';
+    break;
+
+// ---------------- ANTECEDENT: DELETE ----------------
+case 'antecedent_delete':
+    AuthController::requireAuth();
+    if (($_SESSION['role'] ?? '') === 'doctor') {
+    header('Location: index.php?action=doctor');
+    exit;
+}
+    $dossier = $medical->findDossierByUser((int) $_SESSION['user_id']);
+    $target = 'index.php?action=antecedents';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dossier) {
+        $errors = $medical->deleteAntecedent($dossier->getId(), $_POST);
+        if (empty($errors)) {
+            $target .= '&saved=deleted';
+        } else {
+            $_SESSION['flash_errors'] = $errors;
+        }
+    }
+    header('Location: ' . $target);
+    exit;
+
+
+// ---------------- MEDICAL HISTORY (antecedents) ----------------
+case 'antecedents':
+    AuthController::requireAuth();
+    if (($_SESSION['role'] ?? '') === 'doctor') {
+        header('Location: index.php?action=doctor');
+        exit;
+    }
+    $user = $authController->findById((int) $_SESSION['user_id']);
+    if (!$user || !$user->isActive()) {
+        $authController->logout();
+        header('Location: index.php?action=login');
+        exit;
+    }
+    $dossier = $medical->findDossierByUser($user->getId());
+    if (!$dossier) { // the record must exist first
+        header('Location: index.php?action=dossier');
+        exit;
+    }
+    $errors = $_SESSION['flash_errors'] ?? [];
+    unset($_SESSION['flash_errors']);
+    $antecedents = $medical->getAntecedents($dossier->getId());
+    $csrfToken   = $authController->getCsrfToken();
+    require __DIR__ . '/views/antecedents.php';
+    break;
+
+
+
+    // ================= DOCTOR SPACE =================
+case 'doctor':
+    AuthController::requireRole('doctor');
+    $user = $authController->findById((int) $_SESSION['user_id']);
+    if (!$user || !$user->isActive()) {
+        $authController->logout();
+        header('Location: index.php?action=login');
+        exit;
+    }
+    $search        = trim((string) ($_GET['q'] ?? ''));
+    $patients      = $doctorCtl->listPatients($search);
+    $totalPatients = $doctorCtl->countPatients();
+    $myNotes       = $doctorCtl->countMyNotes($user->getId());
+    require __DIR__ . '/views/doctor_space.php';
+    break;
+
+case 'doctor_patient':
+    AuthController::requireRole('doctor');
+    $user    = $authController->findById((int) $_SESSION['user_id']);
+    $patient = $doctorCtl->findPatient((int) ($_GET['id'] ?? 0));
+    if (!$user || !$patient) {
+        header('Location: index.php?action=doctor');
+        exit;
+    }
+    $errors = $_SESSION['flash_errors'] ?? [];
+    unset($_SESSION['flash_errors']);
+    $dossierId   = $patient['dossier']->getId();
+    $antecedents = $medical->getAntecedents($dossierId);
+    $notes       = $medical->getConsultations($dossierId);
+    $csrfToken   = $authController->getCsrfToken();
+    require __DIR__ . '/views/doctor_patient.php';
+    break;
+
+case 'doctor_antecedent_save':
+case 'doctor_antecedent_delete':
+case 'doctor_note_save':
+case 'doctor_note_delete':
+    AuthController::requireRole('doctor');
+    $dossierId = (int) ($_POST['dossier_id'] ?? 0);
+    $back = 'index.php?action=doctor_patient&id=' . $dossierId;
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$doctorCtl->findPatient($dossierId)) {
+        header('Location: index.php?action=doctor');
+        exit;
+    }
+    $doctorId = (int) $_SESSION['user_id'];
+
+    switch ($action) {
+        case 'doctor_antecedent_save':
+            $errors = $medical->saveAntecedent($dossierId, $_POST);
+            $ok = 'added';
+            break;
+        case 'doctor_antecedent_delete':
+            $errors = $medical->deleteAntecedent($dossierId, $_POST);
+            $ok = 'deleted';
+            break;
+        case 'doctor_note_save':
+            $errors = $doctorCtl->addNote($doctorId, $dossierId, $_POST);
+            $ok = 'note_added';
+            break;
+        default: // doctor_note_delete
+            $errors = $doctorCtl->deleteNote($doctorId, $_POST);
+            $ok = 'note_deleted';
+    }
+
+    if (empty($errors)) {
+        header('Location: ' . $back . '&saved=' . $ok);
+    } else {
+        $_SESSION['flash_errors'] = $errors;
+        header('Location: ' . $back);
+    }
+    exit;
+
+
+
+
+// ================= ADMIN: PAGES =================
+case 'admin_overview':
+case 'admin_users':
+case 'admin_dossiers':
+case 'admin_dossier':
+case 'admin_antecedents':
+case 'admin_notes':
+    AuthController::requireRole('admin');
+    $errors = $_SESSION['flash_errors'] ?? [];
+    unset($_SESSION['flash_errors']);
+    $csrfToken = $authController->getCsrfToken();
+    $search    = trim((string) ($_GET['q'] ?? ''));
+    $page      = max(1, (int) ($_GET['page'] ?? 1));
+
+    switch ($action) {
+        case 'admin_overview':
+            $stats    = $adminCtl->getStats();
+            $byType   = $adminCtl->antecedentsByType();
+            $byBlood  = $adminCtl->bloodGroupStats();
+            $activity = $adminCtl->recentActivity(10);
+            $byMonth = $adminCtl->recordsPerMonth(6);
+            require __DIR__ . '/views/admin_overview.php';
+            break;
+
+        case 'admin_users':
+            $roleFilter = (string) ($_GET['role'] ?? '');
+            $users      = $adminCtl->listUsers($search, $roleFilter);
+            require __DIR__ . '/views/admin_users.php';
+            break;
+
+        case 'admin_dossiers':
+            $groupe = (string) ($_GET['g'] ?? '');
+            $pg     = $adminCtl->listDossiers($search, $groupe, $page);
+            require __DIR__ . '/views/admin_dossiers.php';
+            break;
+
+        case 'admin_dossier':
+            $patient = $doctorCtl->findPatient((int) ($_GET['id'] ?? 0));
+            if (!$patient) {
+                header('Location: index.php?action=admin_dossiers');
+                exit;
+            }
+            $dossierId   = $patient['dossier']->getId();
+            $antecedents = $medical->getAntecedents($dossierId);
+            $notes       = $medical->getConsultations($dossierId);
+            $adminCtl->log((int) $_SESSION['user_id'], 'view_dossier', 'Record #' . $dossierId . ' (' . $patient['username'] . ')');
+            require __DIR__ . '/views/admin_dossier.php';
+            break;
+
+        case 'admin_antecedents':
+            $type = (string) ($_GET['t'] ?? '');
+            $pg   = $adminCtl->listAntecedents($search, $type, $page);
+            require __DIR__ . '/views/admin_antecedents.php';
+            break;
+
+        case 'admin_notes':
+            $pg = $adminCtl->listNotes($search, $page);
+            require __DIR__ . '/views/admin_notes.php';
+            break;
+    }
+    break;
+
+// ================= ADMIN: ACTIONS (POST) =================
+case 'admin_user_role':
+case 'admin_user_active':
+case 'admin_dossier_delete':
+case 'admin_antecedent_delete':
+case 'admin_note_delete':
+    AuthController::requireRole('admin');
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        header('Location: index.php?action=admin_overview');
+        exit;
+    }
+    $adminId = (int) $_SESSION['user_id'];
+    $did     = (int) ($_POST['dossier_id'] ?? 0);
+
+    switch ($action) {
+        case 'admin_user_role':
+            $errors = $adminCtl->setRole($adminId, $_POST);
+            $ok = 'role'; $back = 'admin_users';
+            break;
+        case 'admin_user_active':
+            $errors = $adminCtl->setActive($adminId, $_POST);
+            $ok = 'active'; $back = 'admin_users';
+            break;
+        case 'admin_dossier_delete':
+            $errors = $adminCtl->deleteDossier($adminId, $_POST);
+            $ok = 'dossier_deleted'; $back = 'admin_dossiers';
+            break;
+        case 'admin_antecedent_delete':
+            $errors = $adminCtl->deleteAntecedent($adminId, $_POST);
+            $ok = 'antecedent_deleted';
+            $back = $did > 0 ? 'admin_dossier&id=' . $did : 'admin_antecedents';
+            break;
+        default: // admin_note_delete
+            $errors = $adminCtl->deleteNote($adminId, $_POST);
+            $ok = 'note_deleted';
+            $back = $did > 0 ? 'admin_dossier&id=' . $did : 'admin_notes';
+    }
+
+    if (empty($errors)) {
+        header('Location: index.php?action=' . $back . '&saved=' . $ok);
+    } else {
+        $_SESSION['flash_errors'] = $errors;
+        header('Location: index.php?action=' . $back);
+    }
+    exit;
+
+// ================= ADMIN: CSV EXPORT =================
+case 'admin_export':
+    AuthController::requireRole('admin');
+    $adminCtl->exportCsv((int) $_SESSION['user_id'], (string) ($_GET['type'] ?? ''));
+    exit;
+
 default:
 http_response_code(404);
-echo '404 - Page not found';
+echo '404 - Page introuvable';
 break;
 }

@@ -3,7 +3,7 @@
 ob_start();
 ?>
 <div class="container">
-    <h1>Forgot password</h1>
+    <h1>Mot de passe oublié</h1>
 
     <?php if (!empty($errors)): ?>
         <div class="alert alert-error">
@@ -15,20 +15,20 @@ ob_start();
 
     <?php if (!empty($sent)): ?>
         <div class="alert alert-success">
-            If this email belongs to an account, a reset link has been sent.
+            Si cette adresse e-mail correspond à un compte, un lien de réinitialisation vient d'être envoyé.
         </div>
     <?php else: ?>
         <form method="POST" action="index.php?action=forgot">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-            <label for="email">Email address</label>
-            <input type="email" id="email" name="email" required autocomplete="email">
-            <button type="submit">Send reset link</button>
+            <label for="email">Adresse e-mail</label>
+            <input type="text" id="email" name="email" autocomplete="email" value="<?= htmlspecialchars($old['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            <button type="submit">Envoyer le lien de réinitialisation</button>
         </form>
     <?php endif; ?>
 
-    <div class="switch-link"><a href="index.php?action=login">Back to log in</a></div>
+    <div class="switch-link"><a href="index.php?action=login">Retour à la connexion</a></div>
 </div>
 <?php
 $content = ob_get_clean();
-$title = 'Forgot password - MyApp';
+$title = 'Mot de passe oublié - The MediX';
 require __DIR__ . '/layout.php';
