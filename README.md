@@ -1,94 +1,41 @@
-# MEDIX – Prevention & Care 🩺
+# Medix — Application médicale MVC (The Medix)
 
-MEDIX est une plateforme web qui regroupe plusieurs services de santé dans un seul endroit. Elle aide les utilisateurs à prendre des rendez-vous, consulter des informations médicales et suivre leur santé. Le projet contient aussi un espace spécial pour les personnes diabétiques.
+Application web médicale complète en PHP 8+ (architecture MVC stricte, PDO/MySQL, HTML5, CSS3, JavaScript vanilla), entièrement en français, pour trois rôles : **Patient**, **Médecin** et **Administrateur**.
 
-## Table des matières
+## Prérequis
 
-- [Description](#description)
-- [Installation](#installation)
-- [Utilisation](#utilisation)
-- [Contribution](#contribution)
-- [Licence](#licence)
-
-## Description
-
-Les principales fonctionnalités de MEDIX sont :
-
-- Gestion des comptes (patient, médecin et administrateur).
-- Prise de rendez-vous médicaux.
-- Consultation d'articles de santé.
-- Gestion du dossier médical.
-- Forum et groupes de discussion.
-- Messagerie et téléconsultation.
-- Suivi de la glycémie et statistiques.
-- Journal des repas, de l'insuline et des activités physiques.
-- Rappels, alertes et contact d'urgence.
-- Assistance par intelligence artificielle.
+- PHP 8.0 ou supérieur (avec extension `pdo_mysql`)
+- MySQL 8+ ou MariaDB 10.4+ (ex. XAMPP / WAMP)
 
 ## Installation
 
-1. Cloner le repository :
+1. Importer la base de données et les données de démonstration dans MySQL :
+   ```sql
+   SOURCE database/schema.sql;
+   SOURCE database/seed.sql;
+   ```
+   Ou via la ligne de commande :
+   ```bash
+   mysql -u root < database/schema.sql
+   mysql -u root < database/seed.sql
+   ```
+2. Vérifier la configuration dans `config.php` (`host`, `name`, `user`, `pass`) ou définir les variables d'environnement `MEDIX_DB_HOST`, `MEDIX_DB_NAME`, `MEDIX_DB_USER`, `MEDIX_DB_PASS`.
+3. Démarrer le serveur PHP intégré depuis le dossier `medix` :
+   ```bash
+   php -S localhost:8000
+   ```
+4. Ouvrir dans le navigateur :
+   `http://localhost:8000/index.php?page=login`
 
-```bash
-git clone https://github.com/naimbkhaled/the-MediX
-```
+## Comptes de démonstration
 
-2. Entrer dans le dossier :
+- **Administrateur** : `admin@gmail.com` / `admin1234`
+- **Médecin** (Cardiologie) : `claire.bernard@medix.fr` / `medecin1234`
+- **Patient** : `lucas.dupont@medix.fr` / `patient1234`
 
-```bash
-cd TheMediX
-```
+## Fonctionnalités principales
 
-3. Préparer l'environnement nécessaire au projet.
-4. Configurer la base de données MySQL et importer le fichier SQL s'il est fourni.
-5. Lancer le projet avec le serveur local utilisé.
-
-
-## Utilisation
-
-MEDIX contient deux espaces principaux :
-
-### Espace général
-
-Il permet de gérer les utilisateurs, prendre des rendez-vous, consulter des articles de santé, accéder au dossier médical et communiquer avec les médecins ou les autres utilisateurs.
-
-### Espace diabète
-
-Il permet de suivre la glycémie, enregistrer les repas et les doses d'insuline, noter les activités physiques et recevoir des rappels ou des alertes. Il propose aussi un espace de contact d'urgence.
-
-L'intelligence artificielle peut aider à répondre aux questions générales et à analyser les tendances. Elle ne remplace pas l'avis d'un médecin.
-
-## Contribution
-
-Pour contribuer au projet :
-
-1. Créer une branche :
-
-```bash
-git checkout -b feature/ma-fonctionnalite
-```
-
-2. Ajouter et enregistrer les modifications :
-
-```bash
-git add .
-git commit -m "Description des modifications"
-```
-
-3. Envoyer la branche :
-
-```bash
-git push origin feature/ma-fonctionnalite
-```
-
-4. Créer une Pull Request sur GitHub.
-
-## Licence
-
-Ce projet est réalisé par des étudiants d'ESPRIT dans le cadre de l'année universitaire 2026-2027.
-
-La licence sera définie par l'équipe.
-
----
-
-**MEDIX – Prevention & Care**
+- **Authentification & sécurité** : hachage `password_hash`, régénération de session à la connexion, jetons CSRF sur tous les formulaires POST, échappement `htmlspecialchars`, requêtes PDO préparées, contrôle d'accès par rôle et par propriété des données.
+- **Patient** : prise de rendez-vous (avec filtre par spécialité et blocage des créneaux passés ou déjà réservés), modification/annulation, fiches de préparation 1-1 imprimables, consultation et impression des ordonnances, gestion du profil.
+- **Médecin** : agenda du jour, acceptation/refus (avec motif)/replanification/clôture des rendez-vous, consultation des fiches de préparation, rédaction/modification/suppression/impression d'ordonnances multi-lignes dynamiques, suivi des patients.
+- **Administrateur** : gestion complète des utilisateurs (création, modification, suspension/réactivation, réinitialisation de mot de passe, suppression), supervision des rendez-vous et ordonnances, statistiques (statuts, mensuel, par médecin, médicaments les plus prescrits).
