@@ -9,6 +9,7 @@ class Groupe
     private $nom;
     private $description;
     private $regles;
+    private $logo;
     private $statut;
     private $motifRejet;
     private $dateCreation;
@@ -18,26 +19,32 @@ class Groupe
     private $estMembre;
     private $statutAdhesion;
     private $estCreateur;
+    private $nbPublications;
+    private $nbCommentaires;
 
     public function __construct(
         $id = null,
         $nom = null,
         $description = null,
         $regles = null,
+        $logo = null,
         $statut = null,
         $motifRejet = null,
         $dateCreation = null,
         $idCreateur = null,
         $nomCreateur = null,
-        $nbMembres = null,
-        $estMembre = null,
+        $nbMembres = 0,
+        $estMembre = false,
         $statutAdhesion = null,
-        $estCreateur = null
+        $estCreateur = false,
+        $nbPublications = 0,
+        $nbCommentaires = 0
     ) {
         $this->id = $id;
         $this->nom = $nom;
         $this->description = $description;
         $this->regles = $regles;
+        $this->logo = $logo;
         $this->statut = $statut;
         $this->motifRejet = $motifRejet;
         $this->dateCreation = $dateCreation;
@@ -47,6 +54,8 @@ class Groupe
         $this->estMembre = $estMembre;
         $this->statutAdhesion = $statutAdhesion;
         $this->estCreateur = $estCreateur;
+        $this->nbPublications = $nbPublications;
+        $this->nbCommentaires = $nbCommentaires;
     }
 
     public function getId() { return $this->id; }
@@ -60,6 +69,9 @@ class Groupe
 
     public function getRegles() { return $this->regles; }
     public function setRegles($regles) { $this->regles = $regles; }
+
+    public function getLogo() { return $this->logo; }
+    public function setLogo($logo) { $this->logo = $logo; }
 
     public function getStatut() { return $this->statut; }
     public function setStatut($statut) { $this->statut = $statut; }
@@ -87,4 +99,10 @@ class Groupe
 
     public function getEstCreateur() { return (bool)$this->estCreateur; }
     public function setEstCreateur($estCreateur) { $this->estCreateur = $estCreateur; }
+
+    public function getNbPublications() { return (int)$this->nbPublications; }
+    public function setNbPublications($nbPublications) { $this->nbPublications = $nbPublications; }
+
+    public function getNbCommentaires() { return (int)$this->nbCommentaires; }
+    public function setNbCommentaires($nbCommentaires) { $this->nbCommentaires = $nbCommentaires; }
 }

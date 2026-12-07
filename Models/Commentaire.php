@@ -9,6 +9,8 @@ class Commentaire
     private $contenu;
     private $dateCommentaire;
     private $idPublication;
+    private $titrePublication;
+    private $nomGroupe;
     private $idUtilisateur;
     private $nomAuteur;
     private $idParent;
@@ -28,7 +30,9 @@ class Commentaire
         $statut = null,
         $nbLikes = 0,
         $estLike = false,
-        $reponses = []
+        $reponses = [],
+        $titrePublication = null,
+        $nomGroupe = null
     ) {
         $this->id = $id;
         $this->contenu = $contenu;
@@ -41,6 +45,8 @@ class Commentaire
         $this->nbLikes = $nbLikes;
         $this->estLike = $estLike;
         $this->reponses = $reponses;
+        $this->titrePublication = $titrePublication;
+        $this->nomGroupe = $nomGroupe;
     }
 
     public function getId() { return $this->id; }
@@ -54,6 +60,12 @@ class Commentaire
 
     public function getIdPublication() { return $this->idPublication; }
     public function setIdPublication($idPublication) { $this->idPublication = $idPublication; }
+
+    public function getTitrePublication() { return $this->titrePublication; }
+    public function setTitrePublication($titrePublication) { $this->titrePublication = $titrePublication; }
+
+    public function getNomGroupe() { return $this->nomGroupe; }
+    public function setNomGroupe($nomGroupe) { $this->nomGroupe = $nomGroupe; }
 
     public function getIdUtilisateur() { return $this->idUtilisateur; }
     public function setIdUtilisateur($idUtilisateur) { $this->idUtilisateur = $idUtilisateur; }
