@@ -11,7 +11,6 @@ if (empty($_SESSION['csrf'])) {
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/helpers.php';
 
-// Chargement automatique des classes MVC (Controllers et Models à la racine)
 spl_autoload_register(function ($classe) {
     foreach (['Controllers', 'Models'] as $dossier) {
         $f = __DIR__ . "/$dossier/$classe.php";
@@ -22,41 +21,72 @@ spl_autoload_register(function ($classe) {
     }
 });
 
-// Table de routage de la plateforme patient
 $routes = [
-    // Accueil & Groupes de soutien
-    'home'                   => ['GroupeController', 'home'],
-    'groupes'                => ['GroupeController', 'index'],
-    'groupes-export'         => ['GroupeController', 'export'],
-    'groupe-form'            => ['GroupeController', 'form'],
-    'groupe-save'            => ['GroupeController', 'save'],
-    'groupe-delete'          => ['GroupeController', 'delete'],
-    'groupe-detail'          => ['GroupeController', 'detail'],
-    'groupe-join'            => ['GroupeController', 'join'],
-    'groupe-leave'           => ['GroupeController', 'leave'],
-    'groupe-adhesion-approve'=> ['GroupeController', 'approveAdhesion'],
-    'groupe-adhesion-reject' => ['GroupeController', 'rejectAdhesion'],
-    'groupe-invite'          => ['GroupeController', 'invite'],
+    // FRONT OFFICE — Espace Patient
+    'home'                        => ['GroupeController', 'home'],
+    'groupes'                     => ['GroupeController', 'index'],
+    'groupes-search'              => ['GroupeController', 'liveSearch'],
+    'groupes-export'              => ['GroupeController', 'export'],
+    'groupe-form'                 => ['GroupeController', 'form'],
+    'groupe-save'                 => ['GroupeController', 'save'],
+    'groupe-delete'               => ['GroupeController', 'delete'],
+    'groupe-detail'               => ['GroupeController', 'detail'],
+    'groupe-publications-search'  => ['GroupeController', 'publicationsSearch'],
+    'users-search'                => ['GroupeController', 'usersSearch'],
+    'groupe-join'                 => ['GroupeController', 'join'],
+    'groupe-leave'                => ['GroupeController', 'leave'],
+    'groupe-adhesion-approve'     => ['GroupeController', 'approveAdhesion'],
+    'groupe-adhesion-reject'      => ['GroupeController', 'rejectAdhesion'],
+    'groupe-invite'               => ['GroupeController', 'invite'],
 
-    // Publications (au sein d'un groupe)
-    'publication-form'       => ['PublicationController', 'form'],
-    'publication-save'       => ['PublicationController', 'save'],
-    'publication-delete'     => ['PublicationController', 'delete'],
-    'publication-detail'     => ['PublicationController', 'detail'],
-    'publication-like'       => ['PublicationController', 'toggleLike'],
+    // FRONT OFFICE — Publications & Commentaires
+    'publication-form'            => ['PublicationController', 'form'],
+    'publication-save'            => ['PublicationController', 'save'],
+    'publication-delete'          => ['PublicationController', 'delete'],
+    'publication-detail'          => ['PublicationController', 'detail'],
+    'publication-like'            => ['PublicationController', 'toggleLike'],
+    'publication-report'          => ['PublicationController', 'report'],
 
-    // Commentaires (au sein d'une publication)
-    'commentaire-save'       => ['CommentaireController', 'save'],
-    'commentaire-delete'     => ['CommentaireController', 'delete'],
-    'commentaire-like'       => ['CommentaireController', 'toggleLike'],
-    'commentaire-report'     => ['CommentaireController', 'report'],
+    'commentaire-save'            => ['CommentaireController', 'save'],
+    'commentaire-delete'          => ['CommentaireController', 'delete'],
+    'commentaire-like'            => ['CommentaireController', 'toggleLike'],
+    'commentaire-report'          => ['CommentaireController', 'report'],
+
+    // BACK OFFICE — Espace Administrateur
+    'admin-login'                 => ['AdminController', 'login'],
+    'admin-logout'                => ['AdminController', 'logout'],
+    'admin-dashboard'             => ['AdminController', 'dashboard'],
+    'admin-groupes'               => ['AdminController', 'index'],
+    'admin-groupes-search'        => ['AdminController', 'groupesSearch'],
+    'admin-groupes-export'        => ['AdminController', 'exportGroupes'],
+    'admin-groupe-detail'         => ['AdminController', 'groupeDetail'],
+    'admin-groupe-pubs-search'    => ['AdminController', 'groupePubsSearch'],
+    'admin-approve'               => ['AdminController', 'approveGroup'],
+    'admin-reject'                => ['AdminController', 'rejectGroup'],
+    'admin-block'                 => ['AdminController', 'blockGroup'],
+    'admin-group-delete'          => ['AdminController', 'deleteGroup'],
+
+    'admin-publications'          => ['AdminController', 'publications'],
+    'admin-publications-search'   => ['AdminController', 'publicationsSearch'],
+    'admin-publications-export'   => ['AdminController', 'exportPublications'],
+    'admin-publication-detail'    => ['AdminController', 'publicationDetail'],
+    'admin-pub-hide'              => ['AdminController', 'toggleHidePub'],
+    'admin-pub-delete'            => ['AdminController', 'deletePub'],
+
+    'admin-comm-hide'             => ['AdminController', 'toggleHideComm'],
+    'admin-comm-delete'           => ['AdminController', 'deleteComm'],
+    'admin-commentaires-export'   => ['AdminController', 'exportCommentaires'],
+
+    'admin-signalements'          => ['AdminController', 'signalements'],
+    'admin-report-pub-resolve'    => ['AdminController', 'resolvePubReport'],
+    'admin-report-comm-resolve'   => ['AdminController', 'resolveCommReport'],
 ];
 
 $page = $_GET['page'] ?? 'groupes';
 
 if (!isset($routes[$page])) {
     http_response_code(404);
-    die('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Page non trouvée</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"></head><body class="p-5 text-center"><h1>404</h1><p>Cette page n’existe pas.</p><a href="index.php?page=groupes" class="btn btn-primary">Retour aux groupes</a></body></html>');
+    die('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Page non trouvée</title><link rel="stylesheet" href="assets/css/dossier.css"></head><body style="padding:3rem;text-align:center"><div class="card" style="max-width:480px;margin:auto"><h2>404 — Page introuvable</h2><p style="margin:1rem 0;color:var(--mu)">Cette page n’existe pas.</p><a href="index.php?page=groupes" class="btn pri">Retour à THE MEDIX</a></div></body></html>');
 }
 
 [$controleur, $methode] = $routes[$page];

@@ -14,9 +14,15 @@ class CommentaireController extends Controller
 
     private function estMembreDePublication(int $pid): bool
     {
-        $gid = (int)$this->run("SELECT id_groupe FROM publication WHERE id = :id", ['id' => $pid])->fetchColumn();
-        if (!$gid) return false;
-        $n = (int)$this->run("SELECT COUNT(*) FROM membre_groupe WHERE id_user = :u AND id_groupe = :g AND statut = 'accepte'", ['u' => $this->uid, 'g' => $gid])->fetchColumn();
+        $n = (int)$this->run(
+            "SELECT COUNT(*)
+             FROM publication p
+             JOIN groupe g ON g.id = p.id_groupe
+             JOIN membre_groupe m ON m.id_groupe = g.id
+             WHERE p.id = :pid AND m.id_user = :u AND m.statut = 'accepte'
+               AND (g.statut = 'approuve' OR g.id_createur = :u2)",
+            ['pid' => $pid, 'u' => $this->uid, 'u2' => $this->uid]
+        )->fetchColumn();
         return $n > 0;
     }
 
@@ -37,13 +43,12 @@ class CommentaireController extends Controller
             $this->redirect('groupes');
         }
 
-        if (mb_strlen($contenu) < 3) {
-            $this->flash('danger', 'Votre commentaire doit comporter au moins 3 caractères.');
+        if (mb_strlen($contenu) < 2) {
+            $this->flash('danger', 'Votre commentaire doit comporter au moins 2 caractères.');
             $this->redirect('publication-detail', ['id' => $pid]);
         }
 
         if ($cid > 0) {
-            // Modification d'un commentaire existant : seul l'auteur peut modifier
             $comm = $this->run("SELECT id_utilisateur FROM commentaire WHERE id = :id", ['id' => $cid])->fetch();
             if (!$comm || (int)$comm['id_utilisateur'] !== $this->uid) {
                 $this->flash('danger', 'Accès refusé : vous ne pouvez modifier que votre propre commentaire.');
@@ -57,14 +62,16 @@ class CommentaireController extends Controller
             ]);
             $this->flash('success', 'Votre commentaire a été modifié.');
         } else {
-            // Nouveau commentaire ou réponse
-            $this->run("INSERT INTO commentaire (contenu, date_commentaire, id_publication, id_utilisateur, id_parent, statut)
-                        VALUES (:c, NOW(), :pid, :uid, :parent, 'publie')", [
-                'c'      => $contenu,
-                'pid'    => $pid,
-                'uid'    => $this->uid,
-                'parent' => $parentId
-            ]);
+            $this->run(
+                "INSERT INTO commentaire (contenu, date_commentaire, id_publication, id_utilisateur, id_parent, statut)
+                 VALUES (:c, NOW(), :pid, :uid, :parent, 'publie')",
+                [
+                    'c'      => $contenu,
+                    'pid'    => $pid,
+                    'uid'    => $this->uid,
+                    'parent' => $parentId
+                ]
+            );
             $this->flash('success', $parentId ? 'Votre réponse a été publiée.' : 'Votre commentaire a été publié.');
         }
 
@@ -81,7 +88,6 @@ class CommentaireController extends Controller
         $cid = (int)($_POST['id_commentaire'] ?? 0);
         $pid = (int)($_POST['id_publication'] ?? 0);
 
-        // Seul l'auteur peut supprimer son propre commentaire
         $comm = $this->run("SELECT id_utilisateur, id_publication FROM commentaire WHERE id = :id", ['id' => $cid])->fetch();
         if (!$comm || (int)$comm['id_utilisateur'] !== $this->uid) {
             $this->flash('danger', 'Accès refusé : vous ne pouvez supprimer que votre propre commentaire.');
@@ -132,16 +138,19 @@ class CommentaireController extends Controller
             $this->redirect('publication-detail', ['id' => $pid]);
         }
 
-        $this->run("INSERT INTO commentaire_signalement (id_commentaire, id_utilisateur, motif, date_signalement)
-                    VALUES (:c, :u, :m, NOW())", [
-            'c' => $cid,
-            'u' => $this->uid,
-            'm' => $motif
-        ]);
+        $this->run(
+            "INSERT INTO commentaire_signalement (id_commentaire, id_utilisateur, motif, date_signalement)
+             VALUES (:c, :u, :m, NOW())",
+            [
+                'c' => $cid,
+                'u' => $this->uid,
+                'm' => $motif
+            ]
+        );
 
         $this->run("UPDATE commentaire SET statut = 'signale' WHERE id = :id", ['id' => $cid]);
 
-        $this->flash('success', 'Merci. Ce commentaire a été signalé pour contenu inapproprié ou conseil médical dangereux.');
+        $this->flash('success', 'Merci. Ce commentaire a été signalé pour modération.');
         $this->redirect('publication-detail', ['id' => $pid]);
     }
 }

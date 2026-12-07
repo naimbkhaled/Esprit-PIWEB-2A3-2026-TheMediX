@@ -1,19 +1,20 @@
-<main class="container py-5 text-center" style="max-width:760px">
-  <div class="d-flex justify-content-end mb-3">
-    <button id="themeToggle" class="btn btn-sm btn-outline-secondary" type="button"></button>
+<main class="pg" style="max-width:760px;margin:3rem auto;text-align:center;">
+  <div style="display:flex;justify-content:flex-end;">
+    <button class="ib" id="theme" type="button" title="Mode clair / sombre">
+      <svg class="ic m"><use href="#i-moon"/></svg>
+      <svg class="ic s"><use href="#i-sun"/></svg>
+    </button>
   </div>
-  <div class="mb-4">
-    <i class="bi bi-heart-pulse text-hc display-3"></i>
-    <h1 class="h2 mt-2">THE MEDIX</h1>
-    <p class="lead text-muted">Plateforme collaborative et groupes de soutien pour les patients</p>
-  </div>
-  <div class="panel p-5 shadow-sm text-center">
-    <h2 class="h4 mb-3">Bienvenue dans votre communauté</h2>
-    <p class="text-muted mb-4">
-      Rejoignez des groupes thématiques (Diabète, Nutrition, Sport, Bien-être...), échangez avec des patients partageant votre quotidien, posez des questions et partagez vos conseils.
+  <section class="card" style="padding:2.5rem;">
+    <span class="logo" style="width:3.5rem;height:3.5rem;margin:0 auto 1rem;">
+      <svg class="ic" style="width:1.8rem;height:1.8rem;"><use href="#i-pulse"/></svg>
+    </span>
+    <h1 style="font-size:1.8rem;margin-bottom:.5rem;">THE MEDIX</h1>
+    <p style="color:var(--mu);margin-bottom:1.75rem;">
+      Rejoignez des groupes thématiques, échangez avec d’autres patients, posez des questions et partagez vos conseils.
     </p>
-    <a href="<?= e(url('groupes')) ?>" class="btn btn-hc btn-lg px-4">
-      <i class="bi bi-people"></i> Accéder aux groupes de soutien
+    <a href="<?= e(url('groupes')) ?>" class="btn pri">
+      <svg class="ic"><use href="#i-users"/></svg> Accéder aux groupes de soutien
     </a>
-  </div>
+  </section>
 </main>

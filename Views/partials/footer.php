@@ -1,11 +1,10 @@
-<!-- ===== FOOTER ===== -->
-<footer class="top py-4 mt-5 border-top">
-  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-    <div>
-      <strong>THE MEDIX</strong> &copy; 2026. Communauté santé & groupes de soutien.
-    </div>
-    <div class="text-muted">
-      <i class="bi bi-shield-check"></i> Les échanges ne remplacent pas un avis médical professionnel.
-    </div>
+    <footer class="pg-foot">
+      <span><strong>THE MEDIX</strong> &copy; 2026 — Communauté & Groupes de soutien</span>
+      <span>
+        Les échanges entre patients ne remplacent pas un avis médical.
+        &nbsp;·&nbsp;
+        <a href="<?= e(url('admin-login')) ?>" class="lnk" style="font-size:12px;">Espace Admin</a>
+      </span>
+    </footer>
   </div>
-</footer>
+</div>

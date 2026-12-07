@@ -3,26 +3,16 @@
 // THE MEDIX - Configuration de la Base de Données (PDO Singleton)
 // =============================================================================
 
-// Paramètres de connexion MySQL (XAMPP par défaut)
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'healthconnect');
 define('DB_USER', 'root');
 define('DB_PASS', '');
-define('PER_PAGE', 6); // Nombre d'éléments par page
+define('PER_PAGE', 6);
 
-/**
- * Classe Config : Gère la connexion unique à la base de données (Design Pattern Singleton)
- */
 class Config
 {
     private static ?PDO $pdo = null;
 
-    /**
-     * Retourne l'instance unique de connexion PDO.
-     * Si elle n'existe pas encore, elle est créée et configurée.
-     *
-     * @return PDO
-     */
     public static function getConnexion(): PDO
     {
         if (self::$pdo === null) {
@@ -33,8 +23,6 @@ class Config
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                     PDO::ATTR_EMULATE_PREPARES   => true,
                 ]);
-
-                // Auto-création des tables pour garantir la persistance immédiate
                 self::ensureSchema(self::$pdo);
             } catch (PDOException $e) {
                 die('Erreur de connexion à la base de données : ' . $e->getMessage());
@@ -43,9 +31,6 @@ class Config
         return self::$pdo;
     }
 
-    /**
-     * Vérifie et crée automatiquement les tables requises si elles n'existent pas encore
-     */
     private static function ensureSchema(PDO $pdo): void
     {
         try {
@@ -65,7 +50,8 @@ class Config
                   nom VARCHAR(50) NOT NULL,
                   description VARCHAR(300) NOT NULL,
                   regles VARCHAR(500) NOT NULL,
-                  statut ENUM('en_attente','approuve','rejete') NOT NULL DEFAULT 'approuve',
+                  logo VARCHAR(255) NULL DEFAULT NULL,
+                  statut ENUM('en_attente','approuve','rejete','bloque') NOT NULL DEFAULT 'en_attente',
                   motif_rejet VARCHAR(200) NULL,
                   date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                   id_createur INT NOT NULL,
@@ -102,7 +88,11 @@ class Config
                   contenu TEXT NOT NULL,
                   categorie VARCHAR(50) NOT NULL DEFAULT 'Diabète',
                   type_publication ENUM('question', 'experience', 'conseil') NOT NULL DEFAULT 'question',
-                  statut ENUM('publiee', 'masquee', 'supprimee') NOT NULL DEFAULT 'publiee',
+                  image_path VARCHAR(255) NULL DEFAULT NULL,
+                  fichier_path VARCHAR(255) NULL DEFAULT NULL,
+                  fichier_nom VARCHAR(150) NULL DEFAULT NULL,
+                  lien_externe VARCHAR(500) NULL DEFAULT NULL,
+                  statut ENUM('publiee', 'masquee', 'signalee', 'supprimee') NOT NULL DEFAULT 'publiee',
                   date_publication DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                   id_utilisateur INT NOT NULL,
                   id_groupe INT NOT NULL,
@@ -113,10 +103,22 @@ class Config
                 CREATE TABLE IF NOT EXISTS publication_like (
                   id_publication INT NOT NULL,
                   id_user INT NOT NULL,
+                  type ENUM('like', 'dislike') NOT NULL DEFAULT 'like',
                   date_like DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                   PRIMARY KEY (id_publication, id_user),
                   FOREIGN KEY (id_publication) REFERENCES publication(id) ON DELETE CASCADE,
                   FOREIGN KEY (id_user) REFERENCES user(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB;
+
+                CREATE TABLE IF NOT EXISTS publication_signalement (
+                  id INT AUTO_INCREMENT PRIMARY KEY,
+                  id_publication INT NOT NULL,
+                  id_utilisateur INT NOT NULL,
+                  motif VARCHAR(255) NOT NULL,
+                  statut ENUM('en_attente','traite') NOT NULL DEFAULT 'en_attente',
+                  date_signalement DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                  FOREIGN KEY (id_publication) REFERENCES publication(id) ON DELETE CASCADE,
+                  FOREIGN KEY (id_utilisateur) REFERENCES user(id) ON DELETE CASCADE
                 ) ENGINE=InnoDB;
 
                 CREATE TABLE IF NOT EXISTS commentaire (
@@ -126,7 +128,7 @@ class Config
                   id_publication INT NOT NULL,
                   id_utilisateur INT NOT NULL,
                   id_parent INT NULL DEFAULT NULL,
-                  statut ENUM('publie', 'signale', 'supprime') NOT NULL DEFAULT 'publie',
+                  statut ENUM('publie', 'masque', 'signale', 'supprime') NOT NULL DEFAULT 'publie',
                   FOREIGN KEY (id_publication) REFERENCES publication(id) ON DELETE CASCADE,
                   FOREIGN KEY (id_utilisateur) REFERENCES user(id) ON DELETE CASCADE,
                   FOREIGN KEY (id_parent) REFERENCES commentaire(id) ON DELETE CASCADE
@@ -146,52 +148,74 @@ class Config
                   id_commentaire INT NOT NULL,
                   id_utilisateur INT NOT NULL,
                   motif VARCHAR(255) NOT NULL,
+                  statut ENUM('en_attente','traite') NOT NULL DEFAULT 'en_attente',
                   date_signalement DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                   FOREIGN KEY (id_commentaire) REFERENCES commentaire(id) ON DELETE CASCADE,
                   FOREIGN KEY (id_utilisateur) REFERENCES user(id) ON DELETE CASCADE
                 ) ENGINE=InnoDB;
             ");
 
-            // Migration douce pour les colonnes de membre_groupe si table pré-existante
-            $cols = $pdo->query("SHOW COLUMNS FROM membre_groupe")->fetchAll(PDO::FETCH_COLUMN);
-            if (!in_array('statut', $cols)) {
+            // Migrations douces des colonnes sur tables pré-existantes
+            $gCols = $pdo->query("SHOW COLUMNS FROM groupe")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('logo', $gCols)) {
+                $pdo->exec("ALTER TABLE groupe ADD COLUMN logo VARCHAR(255) NULL DEFAULT NULL AFTER regles");
+            }
+            $pdo->exec("ALTER TABLE groupe MODIFY COLUMN statut ENUM('en_attente','approuve','rejete','bloque') NOT NULL DEFAULT 'en_attente'");
+
+            $mCols = $pdo->query("SHOW COLUMNS FROM membre_groupe")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('statut', $mCols)) {
                 $pdo->exec("ALTER TABLE membre_groupe ADD COLUMN statut ENUM('en_attente','accepte','refuse') NOT NULL DEFAULT 'accepte'");
             }
-            if (!in_array('date_demande', $cols)) {
+            if (!in_array('date_demande', $mCols)) {
                 $pdo->exec("ALTER TABLE membre_groupe ADD COLUMN date_demande DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP");
             }
 
-            // Insertion de publications et commentaires de démo si la table publication est vide
-            $nbPubs = (int)$pdo->query("SELECT COUNT(*) FROM publication")->fetchColumn();
-            if ($nbPubs === 0) {
-                $pdo->exec("
-                    INSERT INTO publication (id, titre, contenu, categorie, type_publication, statut, id_utilisateur, id_groupe) VALUES
-                    (1, 'Comment gérer les fringales de sucre en soirée ?', 'Depuis mon diagnostic de diabète de type 2, je ressens de fortes envies de sucré vers 21h. Quelles sont vos alternatives saines qui n impactent pas trop la glycémie ?', 'Diabète', 'question', 'publiee', 2, 1),
-                    (2, 'Mon astuce pour stabiliser la glycémie le matin', 'Après 2 ans d ajustements, un petit-déjeuner riche en protéines et fibres (oeufs, avocat, pain complet) a divisé par deux mes pics du matin.', 'Nutrition', 'conseil', 'publiee', 3, 1),
-                    (3, 'Reprise progressive de la marche active', 'Je partage mon expérience : commencer par 15 minutes de marche après le repas du midi m a énormément aidé pour la glycémie et la forme générale.', 'Sport', 'experience', 'publiee', 4, 1),
-                    (4, 'Recette de gâteau aux pommes sans sucre ajouté', 'Voici une recette délicieuse à base de compote de pommes maison et de cannelle, validée par mon nutritionniste !', 'Nutrition', 'conseil', 'publiee', 2, 2);
-
-                    INSERT INTO publication_like (id_publication, id_user) VALUES (1, 3), (1, 4), (2, 2), (2, 4), (3, 2);
-
-                    INSERT INTO commentaire (id, contenu, id_publication, id_utilisateur, id_parent, statut) VALUES
-                    (1, 'Les amandes et les noix sont d excellents coupe-faims à index glycémique très bas.', 1, 3, NULL, 'publie'),
-                    (2, 'Une infusion à la cannelle m aide beaucoup aussi pour calmer les envies de sucre.', 1, 4, NULL, 'publie'),
-                    (3, 'Tout à fait d accord avec Karim, la cannelle est très efficace !', 1, 2, 2, 'publie'),
-                    (4, 'Merci pour ce conseil sur les protéines, je vais tester dès demain.', 2, 2, NULL, 'publie');
-
-                    INSERT INTO commentaire_like (id_commentaire, id_user) VALUES (1, 2), (2, 2), (2, 3);
-                ");
+            $pCols = $pdo->query("SHOW COLUMNS FROM publication")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('image_path', $pCols)) {
+                $pdo->exec("ALTER TABLE publication ADD COLUMN image_path VARCHAR(255) NULL DEFAULT NULL AFTER type_publication");
             }
+            if (!in_array('fichier_path', $pCols)) {
+                $pdo->exec("ALTER TABLE publication ADD COLUMN fichier_path VARCHAR(255) NULL DEFAULT NULL AFTER image_path");
+            }
+            if (!in_array('fichier_nom', $pCols)) {
+                $pdo->exec("ALTER TABLE publication ADD COLUMN fichier_nom VARCHAR(150) NULL DEFAULT NULL AFTER fichier_path");
+            }
+            if (!in_array('lien_externe', $pCols)) {
+                $pdo->exec("ALTER TABLE publication ADD COLUMN lien_externe VARCHAR(500) NULL DEFAULT NULL AFTER fichier_nom");
+            }
+            $pdo->exec("ALTER TABLE publication MODIFY COLUMN statut ENUM('publiee','masquee','signalee','supprimee') NOT NULL DEFAULT 'publiee'");
+
+            $plCols = $pdo->query("SHOW COLUMNS FROM publication_like")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('type', $plCols)) {
+                $pdo->exec("ALTER TABLE publication_like ADD COLUMN type ENUM('like','dislike') NOT NULL DEFAULT 'like' AFTER id_user");
+            }
+
+            $pdo->exec("ALTER TABLE commentaire MODIFY COLUMN statut ENUM('publie','masque','signale','supprime') NOT NULL DEFAULT 'publie'");
+
+            $csCols = $pdo->query("SHOW COLUMNS FROM commentaire_signalement")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('statut', $csCols)) {
+                $pdo->exec("ALTER TABLE commentaire_signalement ADD COLUMN statut ENUM('en_attente','traite') NOT NULL DEFAULT 'en_attente' AFTER motif");
+            }
+
+            // Assurer compte admin + utilisateurs patients aléatoires
+            $hash = '$2b$10$4S1e4JNRsuIJCz1msPXTauwefXsBF13tqHZPkwNjUG/0I7P6Zag0O';
+            $pdo->exec("
+                INSERT IGNORE INTO user (nom, prenom, email, identifiant, mot_de_passe, role) VALUES
+                ('Admin', 'THE MEDIX', 'admin@themedix.tn', 'admin', '$hash', 'admin'),
+                ('Khelifi', 'Youssef', 'youssef@themedix.tn', 'youssef.k', '$hash', 'patient'),
+                ('Gharbi', 'Meriem', 'meriem@themedix.tn', 'meriem.g', '$hash', 'patient'),
+                ('Bouazizi', 'Mehdi', 'mehdi@themedix.tn', 'mehdi.b', '$hash', 'patient'),
+                ('Haddad', 'Nour', 'nour@themedix.tn', 'nour.h', '$hash', 'patient'),
+                ('Jebali', 'Sami', 'sami@themedix.tn', 'sami.j', '$hash', 'patient'),
+                ('Ferjani', 'Lina', 'lina@themedix.tn', 'lina.f', '$hash', 'patient'),
+                ('Chaabane', 'Ines', 'ines@themedix.tn', 'ines.c', '$hash', 'patient'),
+                ('Dridi', 'Rami', 'rami@themedix.tn', 'rami.d', '$hash', 'patient')
+            ");
         } catch (Exception $e) {
             // Silencieux si déjà configuré
         }
     }
 
-    /**
-     * Lit et récupère les informations de diagnostic de la base de données
-     *
-     * @return array Informations système et données de la base
-     */
     public static function getDatabaseInfo(): array
     {
         $db = self::getConnexion();
@@ -215,17 +239,11 @@ class Config
     }
 }
 
-/**
- * Fonction helper globale pour compatibilité avec le reste du projet MVC
- */
 function getConnexion(): PDO
 {
     return Config::getConnexion();
 }
 
-// -----------------------------------------------------------------------------
-// Test direct de la connexion si le fichier config.php est appelé directement
-// -----------------------------------------------------------------------------
 if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '')) {
     if (php_sapi_name() === 'cli') {
         try {
@@ -241,38 +259,20 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '')) {
         }
     } else {
         header('Content-Type: text/html; charset=utf-8');
-        echo '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">';
-        echo '<title>Diagnostic Base de Données - THE MEDIX</title>';
-        echo '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">';
-        echo '</head><body class="p-4 bg-light"><div class="container" style="max-width: 650px;">';
-        echo '<div class="card shadow-sm">';
-        echo '<div class="card-header bg-primary text-white"><h4 class="mb-0">Diagnostic Base de Données - THE MEDIX</h4></div>';
-        echo '<div class="card-body">';
-
+        echo '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Diagnostic Base de Données - THE MEDIX</title>';
+        echo '<link rel="stylesheet" href="assets/css/dossier.css"></head><body style="padding:2rem"><div class="card" style="max-width:650px;margin:auto">';
         try {
             $info = Config::getDatabaseInfo();
-            echo '<div class="alert alert-success d-flex align-items-center mb-3"><div><strong>Connexion réussie à MySQL avec succès !</strong></div></div>';
-            echo '<ul class="list-group mb-3">';
-            echo '<li class="list-group-item d-flex justify-content-between"><span>Base de données :</span> <strong>' . htmlspecialchars($info['database']) . '</strong></li>';
-            echo '<li class="list-group-item d-flex justify-content-between"><span>Hôte :</span> <strong>' . htmlspecialchars($info['host']) . '</strong></li>';
-            echo '<li class="list-group-item d-flex justify-content-between"><span>Version MySQL :</span> <strong>' . htmlspecialchars($info['version']) . '</strong></li>';
-            echo '</ul>';
-            echo '<h5>Tables & enregistrements :</h5><ul class="list-group mb-3">';
+            echo '<h2 style="margin-bottom:1rem">Diagnostic Base de Données — THE MEDIX</h2>';
+            echo '<p class="chip fait" style="margin-bottom:1rem"><i></i>Connexion MySQL réussie (' . htmlspecialchars($info['database']) . ')</p>';
+            echo '<dl style="display:grid;grid-template-columns:1fr auto;gap:.5rem 1rem;margin-bottom:1.25rem">';
             foreach ($info['counts'] as $t => $c) {
-                echo '<li class="list-group-item d-flex justify-content-between align-items-center">';
-                echo '<span>' . htmlspecialchars($t) . '</span>';
-                echo '<span class="badge bg-primary rounded-pill">' . $c . ' enregistrements</span>';
-                echo '</li>';
+                echo '<dt>' . htmlspecialchars($t) . '</dt><dd><span class="chip prog"><i></i>' . $c . ' enregistrement(s)</span></dd>';
             }
-            echo '</ul>';
-            echo '<a href="index.php" class="btn btn-outline-primary w-100">&larr; Retour à l\'application THE MEDIX</a>';
+            echo '</dl><a href="index.php" class="btn pri">Retour à THE MEDIX</a>';
         } catch (Exception $e) {
-            echo '<div class="alert alert-danger">';
-            echo '<strong>Erreur lors de la connexion :</strong><br>' . htmlspecialchars($e->getMessage());
-            echo '</div>';
-            echo '<p class="small text-muted">Vérifiez que MySQL est bien démarré dans XAMPP et que la base "healthconnect" existe.</p>';
+            echo '<p class="chip retard"><i></i>Erreur : ' . htmlspecialchars($e->getMessage()) . '</p>';
         }
-
-        echo '</div></div></div></body></html>';
+        echo '</div></body></html>';
     }
 }

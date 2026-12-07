@@ -2,345 +2,352 @@
 $isOwner = $groupe->getEstCreateur();
 $isMember = $groupe->getEstMembre();
 $adhesionStatus = $groupe->getStatutAdhesion();
+$isApproved = $groupe->getStatut() === 'approuve';
+$gLogo = $groupe->getLogo();
+$gIni = initials($groupe->getNom());
+$gHue = avatar_hue($groupe->getNom());
+$currentUid = (int)($_SESSION['patient_id'] ?? 2);
+$qsPub = ['id' => $groupe->getId(), 'q' => $q, 'cat' => $cat, 'type' => $type, 'tri' => $tri];
 ?>
-<div class="mb-3">
-  <a href="<?= e(url('groupes')) ?>" class="text-hc text-decoration-none small">
-    <i class="bi bi-arrow-left"></i> Retour aux groupes
-  </a>
-</div>
 
-<!-- En-tête du groupe -->
-<div class="panel p-4 mb-4 shadow-sm">
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-    <div>
-      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <h1 class="h3 mb-0"><?= e($groupe->getNom()) ?></h1>
-        <?= statut_badge($groupe->getStatut()) ?>
-        <?php if ($isMember): ?>
-          <span class="badge bg-info text-dark"><i class="bi bi-check-circle"></i> Membre actif</span>
+<p class="crumb">
+  <a href="<?= e(url('groupes')) ?>">
+    <svg class="ic"><use href="#i-arrow-left"/></svg> Tous les groupes
+  </a>
+</p>
+
+<div class="g">
+  <!-- COLONNE GAUCHE : Profil du groupe, Règles, Membres, Invitations -->
+  <aside class="c4 stack">
+    <section class="card prof">
+      <div style="display:flex;align-items:center;gap:.9rem;">
+        <div class="av big" style="--h:<?= $gHue ?>">
+          <?php if ($gLogo && is_file(__DIR__ . '/../../' . $gLogo)): ?>
+            <img src="<?= e($gLogo) ?>" alt="Logo <?= e($groupe->getNom()) ?>">
+          <?php else: ?>
+            <?= e($gIni) ?>
+          <?php endif; ?>
+        </div>
+        <div>
+          <div style="margin-bottom:.25rem;"><?= statut_badge($groupe->getStatut()) ?></div>
+          <h2><?= e($groupe->getNom()) ?></h2>
+        </div>
+      </div>
+
+      <p style="margin-top:.35rem;"><?= e($groupe->getDescription()) ?></p>
+
+      <?php if ($isOwner && $groupe->getStatut() === 'en_attente'): ?>
+        <div class="warnbox" style="margin-top:.4rem;">
+          <svg class="ic"><use href="#i-clock"/></svg>
+          <span>Votre groupe est <strong>en attente d’approbation</strong> par l’administrateur avant d’être ouvert aux autres patients.</span>
+        </div>
+      <?php elseif ($isOwner && $groupe->getStatut() === 'rejete'): ?>
+        <div class="badbox" style="margin-top:.4rem;">
+          <svg class="ic"><use href="#i-alert"/></svg>
+          <span>Groupe rejeté : <?= e($groupe->getMotifRejet() ?: 'Motif non précisé') ?>. Modifiez-le pour le soumettre à nouveau.</span>
+        </div>
+      <?php endif; ?>
+
+      <dl>
+        <dt>Créateur</dt>
+        <dd><?= $isOwner ? '<strong>Vous (Admin groupe)</strong>' : e($groupe->getNomCreateur()) ?></dd>
+        <dt>Membres actifs</dt>
+        <dd><span class="chip prog"><i></i><?= $groupe->getNbMembres() ?></span></dd>
+        <dt>Publications</dt>
+        <dd><?= $groupe->getNbPublications() ?></dd>
+        <dt>Commentaires</dt>
+        <dd><?= $groupe->getNbCommentaires() ?></dd>
+        <dt>Créé le</dt>
+        <dd><?= e(date('d/m/Y', strtotime($groupe->getDateCreation()))) ?></dd>
+      </dl>
+
+      <div class="acts" style="margin-top:1rem;">
+        <?php if ($isOwner): ?>
+          <a href="<?= e(url('groupe-form', ['id' => $groupe->getId()])) ?>" class="btn pri">
+            <svg class="ic"><use href="#i-edit"/></svg> Modifier
+          </a>
+          <form method="post" action="<?= e(url('groupe-delete')) ?>" onsubmit="return confirmSubmit(this, 'Confirmation', 'Supprimer ce groupe définitivement ?', 'Confirmer')">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
+            <button type="submit" class="btn bad">
+              <svg class="ic"><use href="#i-trash"/></svg> Supprimer
+            </button>
+          </form>
+        <?php elseif ($isMember): ?>
+          <span class="chip fait"><i></i>Membre actif</span>
+          <form method="post" action="<?= e(url('groupe-leave')) ?>" onsubmit="return confirmSubmit(this, 'Confirmation', 'Voulez-vous vraiment quitter ce groupe ?', 'Quitter')">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
+            <button type="submit" class="btn sm bad">Quitter le groupe</button>
+          </form>
         <?php elseif ($adhesionStatus === 'en_attente'): ?>
-          <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Demande d’adhésion en attente</span>
+          <span class="chip warn"><i></i>Demande en attente d’acceptation</span>
+        <?php elseif ($isApproved): ?>
+          <form method="post" action="<?= e(url('groupe-join')) ?>" onsubmit="return confirmSubmit(this, 'Confirmation', 'Envoyer une demande d’adhésion au créateur du groupe ?', 'Rejoindre')">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
+            <button type="submit" class="btn pri">
+              <svg class="ic"><use href="#i-user-plus"/></svg> Rejoindre ce groupe
+            </button>
+          </form>
         <?php endif; ?>
       </div>
-      <p class="text-muted mb-2 lead fs-6"><?= e($groupe->getDescription()) ?></p>
-      <div class="d-flex flex-wrap gap-3 text-muted small">
-        <span><i class="bi bi-person-fill text-hc"></i> Créé par <strong><?= $isOwner ? 'Vous (Propriétaire)' : e($groupe->getNomCreateur()) ?></strong></span>
-        <span><i class="bi bi-people-fill text-hc"></i> <strong><?= $groupe->getNbMembres() ?></strong> membre<?= $groupe->getNbMembres() > 1 ? 's' : '' ?></span>
-        <span><i class="bi bi-calendar3 text-hc"></i> Créé le <?= e(substr($groupe->getDateCreation(), 0, 10)) ?></span>
+    </section>
+
+    <!-- Règles du groupe -->
+    <section class="card">
+      <div class="card-h" style="margin-bottom:.6rem;">
+        <h2><svg class="ic"><use href="#i-shield"/></svg> Règles du groupe</h2>
       </div>
-    </div>
-
-    <div class="d-flex flex-wrap gap-2">
-      <?php if ($isOwner): ?>
-        <a href="<?= e(url('groupe-form', ['id' => $groupe->getId()])) ?>" class="btn btn-outline-primary btn-sm">
-          <i class="bi bi-pencil"></i> Modifier mon groupe
-        </a>
-        <form method="post" action="<?= e(url('groupe-delete')) ?>" class="d-inline" onsubmit="return confirm('Supprimer ce groupe définitivement ?')">
-          <?= csrf_field() ?>
-          <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
-          <button class="btn btn-outline-danger btn-sm">
-            <i class="bi bi-trash"></i> Supprimer
-          </button>
-        </form>
-      <?php elseif ($isMember): ?>
-        <form method="post" action="<?= e(url('groupe-leave')) ?>" class="d-inline" onsubmit="return confirm('Voulez-vous vraiment quitter ce groupe ?')">
-          <?= csrf_field() ?>
-          <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
-          <button class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-box-arrow-left"></i> Quitter le groupe
-          </button>
-        </form>
-      <?php elseif ($adhesionStatus === 'en_attente'): ?>
-        <span class="btn btn-warning btn-sm disabled">
-          <i class="bi bi-clock-history"></i> Demande en cours d’examen
-        </span>
-      <?php else: ?>
-        <form method="post" action="<?= e(url('groupe-join')) ?>" class="d-inline">
-          <?= csrf_field() ?>
-          <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
-          <button class="btn btn-hc">
-            <i class="bi bi-person-plus"></i> Rejoindre ce groupe
-          </button>
-        </form>
-      <?php endif; ?>
-    </div>
-  </div>
-</div>
-
-<div class="row g-4 mb-4">
-  <!-- Colonne Règles et Informations -->
-  <div class="col-lg-7">
-    <div class="panel p-3 h-100 shadow-sm">
-      <h2 class="h6 text-hc mb-2 d-flex align-items-center gap-2">
-        <i class="bi bi-file-text"></i> Règles et charte de bienveillance du groupe
-      </h2>
-      <p class="mb-0 small text-muted" style="white-space: pre-line; line-height: 1.6;">
+      <p style="color:var(--mu);font-size:13px;white-space:pre-line;line-height:1.6;">
         <?= e($groupe->getRegles()) ?>
       </p>
-    </div>
-  </div>
+    </section>
 
-  <!-- Colonne Gestion des Membres & Invitations -->
-  <div class="col-lg-5">
-    <?php if ($isMember): ?>
-      <!-- Formulaire d'invitation par nom dans la plateforme -->
-      <div class="panel p-3 mb-3 shadow-sm">
-        <h2 class="h6 text-hc mb-2 d-flex align-items-center gap-2">
-          <i class="bi bi-person-plus"></i> Inviter un membre de la plateforme
-        </h2>
-        <form method="post" action="<?= e(url('groupe-invite')) ?>" onsubmit="return validerInvitation()" novalidate>
-          <?= csrf_field() ?>
-          <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
-          <div class="mb-2">
-            <select id="inviteSelect" name="id_invite" class="form-select form-select-sm">
-              <option value="">-- Choisir un patient par son nom --</option>
-              <?php foreach ($patientsAInviter as $pat): ?>
-                <option value="<?= (int)$pat['id'] ?>">
-                  <?= e($pat['nom_complet']) ?> (@<?= e($pat['identifiant']) ?>)
-                </option>
-              <?php endforeach; ?>
-            </select>
-            <div class="invalid-feedback" id="err-invite"></div>
-          </div>
-          <button type="submit" class="btn btn-hc btn-sm w-100">
-            <i class="bi bi-send"></i> Envoyer l’invitation
-          </button>
-        </form>
+    <!-- Membres du groupe avec recherche en direct au clavier -->
+    <section class="card">
+      <div class="card-h" style="margin-bottom:.75rem;">
+        <h2>Membres actifs</h2>
+        <span class="chip prog"><i></i><?= count($membres) ?></span>
       </div>
-    <?php endif; ?>
 
-    <!-- Liste des membres -->
-    <div class="panel p-3 shadow-sm">
-      <h2 class="h6 text-hc mb-2 d-flex align-items-center justify-content-between">
-        <span><i class="bi bi-people"></i> Membres du groupe</span>
-        <span class="badge bg-light text-dark border"><?= count($membres) ?></span>
-      </h2>
-      <div class="list-group list-group-flush small" style="max-height: 180px; overflow-y: auto;">
-        <?php foreach ($membres as $m): ?>
-          <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center bg-transparent border-0 border-bottom">
-            <span>
-              <i class="bi bi-person-circle text-muted"></i> <?= e($m['nom']) ?>
-              <small class="text-muted">(@<?= e($m['identifiant']) ?>)</small>
-            </span>
+      <div class="search-box" style="margin-bottom:.75rem;">
+        <svg class="ic ic-l"><use href="#i-search"/></svg>
+        <input type="text" id="liveMemberFilter" class="f-ctrl" placeholder="Chercher un membre..." autocomplete="off">
+      </div>
+
+      <div class="mem-list" id="membersList">
+        <?php foreach ($membres as $m):
+          $mIni = initials($m['nom']);
+          $mHue = avatar_hue($m['nom']);
+        ?>
+          <div class="mem-row" data-search="<?= e(strtolower($m['nom'] . ' ' . $m['identifiant'])) ?>">
+            <div class="mem-info">
+              <span class="av" style="--h:<?= $mHue ?>;width:1.9rem;height:1.9rem;font-size:11px;"><?= e($mIni) ?></span>
+              <span>
+                <strong style="font-size:13px;"><?= e($m['nom']) ?></strong>
+                <small style="display:block;">@<?= e($m['identifiant']) ?></small>
+              </span>
+            </div>
             <?php if (!empty($m['est_createur'])): ?>
-              <span class="badge bg-primary">Admin / Créateur</span>
+              <span class="chip prog"><i></i>Admin</span>
             <?php else: ?>
-              <span class="text-muted small">Membre</span>
+              <span class="chip fait"><i></i>Membre</span>
             <?php endif; ?>
           </div>
         <?php endforeach; ?>
       </div>
-    </div>
-  </div>
-</div>
+    </section>
 
-<!-- Modération des Adhésions (Visible par le créateur du groupe uniquement) -->
-<?php if ($isOwner && !empty($demandesAdhesion)): ?>
-  <div class="panel p-4 mb-4 border border-warning shadow-sm">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <h2 class="h5 mb-0 text-warning-emphasis d-flex align-items-center gap-2">
-        <i class="bi bi-shield-lock"></i> Demandes d’adhésion en attente de votre approbation
-      </h2>
-      <span class="badge bg-warning text-dark"><?= count($demandesAdhesion) ?> en attente</span>
-    </div>
-    <p class="small text-muted">En tant qu’administrateur de ce groupe, vous devez valider chaque demande avant que le patient ne puisse participer aux discussions.</p>
-    <div class="table-responsive">
-      <table class="table align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>Patient</th>
-            <th>Email</th>
-            <th>Date de demande</th>
-            <th class="text-end">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php foreach ($demandesAdhesion as $demande): ?>
-            <tr>
-              <td><strong><?= e($demande->getNomUser()) ?></strong></td>
-              <td><?= e($demande->getEmailUser()) ?></td>
-              <td><?= e(substr($demande->getDateDemande(), 0, 16)) ?></td>
-              <td class="text-end">
-                <form method="post" action="<?= e(url('groupe-adhesion-approve')) ?>" class="d-inline">
-                  <?= csrf_field() ?>
-                  <input type="hidden" name="id_groupe" value="<?= $groupe->getId() ?>">
-                  <input type="hidden" name="id_user" value="<?= $demande->getIdUser() ?>">
-                  <button class="btn btn-sm btn-success">
-                    <i class="bi bi-check-lg"></i> Accepter
-                  </button>
-                </form>
-                <form method="post" action="<?= e(url('groupe-adhesion-reject')) ?>" class="d-inline" onsubmit="return confirm('Refuser cette demande d’adhésion ?')">
-                  <?= csrf_field() ?>
-                  <input type="hidden" name="id_groupe" value="<?= $groupe->getId() ?>">
-                  <input type="hidden" name="id_user" value="<?= $demande->getIdUser() ?>">
-                  <button class="btn btn-sm btn-outline-danger">
-                    <i class="bi bi-x-lg"></i> Refuser
-                  </button>
-                </form>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-        </tbody>
-      </table>
-    </div>
-  </div>
-<?php endif; ?>
-
-<!-- ========================================================================= -->
-<!-- SECTION PUBLICATIONS DU GROUPE (Pour les membres actifs) -->
-<!-- ========================================================================= -->
-<hr class="my-4">
-
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-  <div>
-    <h2 class="h4 mb-1 d-flex align-items-center gap-2">
-      <i class="bi bi-chat-square-text text-hc"></i> Discussions & Publications du groupe
-    </h2>
-    <p class="text-muted small mb-0">Espace d’échange exclusif aux membres de ce groupe.</p>
-  </div>
-  <?php if ($isMember): ?>
-    <a href="<?= e(url('publication-form', ['groupe_id' => $groupe->getId()])) ?>" class="btn btn-hc">
-      <i class="bi bi-plus-lg"></i> Nouvelle publication
-    </a>
-  <?php endif; ?>
-</div>
-
-<?php if (!$isMember): ?>
-  <div class="alert alert-secondary p-4 text-center my-4 shadow-sm">
-    <i class="bi bi-lock-fill display-5 text-muted mb-2 d-block"></i>
-    <h3 class="h5">Publications réservées aux membres</h3>
-    <p class="text-muted mb-3">Rejoignez ce groupe pour accéder aux discussions, poser des questions, partager vos conseils et commenter les publications.</p>
-    <?php if ($adhesionStatus === 'en_attente'): ?>
-      <button class="btn btn-warning disabled">
-        <i class="bi bi-hourglass-split"></i> Votre demande d’adhésion est en cours d’examen
-      </button>
-    <?php else: ?>
-      <form method="post" action="<?= e(url('groupe-join')) ?>" class="d-inline">
-        <?= csrf_field() ?>
-        <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
-        <button class="btn btn-hc">
-          <i class="bi bi-person-plus"></i> Demander à rejoindre le groupe
-        </button>
-      </form>
-    <?php endif; ?>
-  </div>
-<?php else: ?>
-
-  <!-- Barre de recherche et filtres dans CE GROUPE -->
-  <form class="panel p-3 mb-4 shadow-sm" method="get" action="index.php">
-    <input type="hidden" name="page" value="groupe-detail">
-    <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
-    <div class="row g-2 align-items-center">
-      <div class="col-md-5">
-        <div class="input-group">
-          <span class="input-group-text"><i class="bi bi-search"></i></span>
-          <input type="text" name="q" class="form-control" placeholder="Rechercher par mot-clé dans ce groupe..." value="<?= e($q) ?>">
+    <!-- Inviter un patient de la plateforme (utilisateurs aléatoires + recherche instantanée) -->
+    <?php if ($isMember && $isApproved): ?>
+      <section class="card">
+        <div class="card-h" style="margin-bottom:.75rem;">
+          <h2>Inviter un utilisateur</h2>
+          <span class="chip prog"><i></i><?= count($patientsAInviter) ?> dispo</span>
         </div>
-      </div>
-      <div class="col-md-3">
-        <select name="cat" class="form-select">
-          <option value="">Toutes les catégories</option>
-          <?php foreach (['Diabète', 'Nutrition', 'Sport', 'Bien-être', 'Prévention', 'Autre'] as $cOpt): ?>
-            <option value="<?= e($cOpt) ?>" <?= $cat === $cOpt ? 'selected' : '' ?>><?= e($cOpt) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="col-md-2">
-        <select name="type" class="form-select">
-          <option value="">Tous les types</option>
-          <option value="question" <?= $type === 'question' ? 'selected' : '' ?>>Questions</option>
-          <option value="experience" <?= $type === 'experience' ? 'selected' : '' ?>>Expériences</option>
-          <option value="conseil" <?= $type === 'conseil' ? 'selected' : '' ?>>Conseils</option>
-        </select>
-      </div>
-      <div class="col-md-2 d-grid">
-        <button class="btn btn-hc">Filtrer</button>
-      </div>
-    </div>
-    <?php if ($q !== '' || $cat !== '' || $type !== ''): ?>
-      <div class="mt-2 small">
-        <a href="<?= e(url('groupe-detail', ['id' => $groupe->getId()])) ?>" class="text-danger text-decoration-none">
-          <i class="bi bi-x-circle"></i> Réinitialiser les filtres
-        </a>
-      </div>
-    <?php endif; ?>
-  </form>
 
-  <!-- Liste des publications -->
-  <?php if (empty($publications)): ?>
-    <div class="panel p-5 text-center my-4 shadow-sm">
-      <i class="bi bi-chat-left-dots display-4 text-muted mb-2 d-block"></i>
-      <h4 class="h5">Aucune publication trouvée dans ce groupe</h4>
-      <p class="text-muted">Soyez le premier à poser une question ou partager une astuce avec les membres !</p>
-      <a href="<?= e(url('publication-form', ['groupe_id' => $groupe->getId()])) ?>" class="btn btn-hc mt-2">
-        <i class="bi bi-pencil-square"></i> Écrire une publication
-      </a>
-    </div>
-  <?php else: ?>
-    <div class="vstack gap-3 mb-4">
-      <?php foreach ($publications as $pub):
-        $isAuthor = $pub->getIdUtilisateur() === (int)($_SESSION['patient_id'] ?? 2);
-      ?>
-        <article class="panel p-4 shadow-sm">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <?= categorie_badge($pub->getCategorie()) ?>
-              <?= type_badge($pub->getTypePublication()) ?>
-            </div>
-            <small class="text-muted">
-              <i class="bi bi-clock"></i> <?= e(substr($pub->getDatePublication(), 0, 16)) ?>
-            </small>
-          </div>
+        <div class="search-box" style="margin-bottom:.75rem;">
+          <svg class="ic ic-l"><use href="#i-search"/></svg>
+          <input type="text" id="liveInviteFilter" class="f-ctrl" placeholder="Taper un nom pour filtrer..." autocomplete="off">
+        </div>
 
-          <h3 class="h5 mb-2">
-            <a href="<?= e(url('publication-detail', ['id' => $pub->getId()])) ?>" class="text-decoration-none text-dark">
-              <?= e($pub->getTitre()) ?>
-            </a>
-          </h3>
-
-          <p class="text-muted mb-3" style="white-space: pre-line;">
-            <?= e(mb_strimwidth($pub->getContenu(), 0, 220, '...')) ?>
-          </p>
-
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
-            <div class="small text-muted">
-              <i class="bi bi-person-circle"></i> Par <strong><?= $isAuthor ? 'Vous' : e($pub->getNomAuteur()) ?></strong>
-            </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <!-- Bouton Like -->
-              <form method="post" action="<?= e(url('publication-like')) ?>" class="d-inline">
-                <?= csrf_field() ?>
-                <input type="hidden" name="id_publication" value="<?= $pub->getId() ?>">
-                <input type="hidden" name="redirect_to" value="groupe">
-                <button type="submit" class="btn btn-sm <?= $pub->getEstLike() ? 'btn-danger' : 'btn-outline-danger' ?>">
-                  <i class="bi <?= $pub->getEstLike() ? 'bi-heart-fill' : 'bi-heart' ?>"></i>
-                  <span><?= $pub->getNbLikes() ?></span>
-                </button>
-              </form>
-
-              <!-- Bouton Commentaires -->
-              <a href="<?= e(url('publication-detail', ['id' => $pub->getId()])) ?>" class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-chat-text"></i> <?= $pub->getNbCommentaires() ?> commentaire<?= $pub->getNbCommentaires() > 1 ? 's' : '' ?>
-              </a>
-
-              <!-- Actions auteur -->
-              <?php if ($isAuthor): ?>
-                <a href="<?= e(url('publication-form', ['id' => $pub->getId()])) ?>" class="btn btn-sm btn-outline-primary" title="Modifier ma publication">
-                  <i class="bi bi-pencil"></i>
-                </a>
-                <form method="post" action="<?= e(url('publication-delete')) ?>" class="d-inline" onsubmit="return confirm('Confirmez-vous la suppression de cette publication ?')">
+        <div class="mem-list" id="inviteUsersList">
+          <?php foreach ($patientsAInviter as $pat):
+            $pIni = initials($pat['nom_complet']);
+            $pHue = avatar_hue($pat['nom_complet']);
+          ?>
+            <div class="mem-row" data-search="<?= e(strtolower($pat['nom_complet'] . ' ' . $pat['identifiant'])) ?>">
+              <div class="mem-info">
+                <span class="av" style="--h:<?= $pHue ?>;width:1.9rem;height:1.9rem;font-size:11px;"><?= e($pIni) ?></span>
+                <span>
+                  <strong style="font-size:13px;"><?= e($pat['nom_complet']) ?></strong>
+                  <small style="display:block;">@<?= e($pat['identifiant']) ?></small>
+                </span>
+              </div>
+              <?php if (!empty($pat['deja_invite'])): ?>
+                <span class="chip warn"><i></i>Invité</span>
+              <?php else: ?>
+                <form method="post" action="<?= e(url('groupe-invite')) ?>"
+                      data-confirm="Inviter <?= e($pat['nom_complet']) ?> à rejoindre ce groupe ?" data-confirm-btn="Inviter">
                   <?= csrf_field() ?>
-                  <input type="hidden" name="id" value="<?= $pub->getId() ?>">
-                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer ma publication">
-                    <i class="bi bi-trash"></i>
-                  </button>
+                  <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
+                  <input type="hidden" name="id_invite" value="<?= (int)$pat['id'] ?>">
+                  <button type="submit" class="btn sm pri">Inviter</button>
                 </form>
               <?php endif; ?>
             </div>
+          <?php endforeach; ?>
+        </div>
+        <p id="inviteEmptyMsg" class="hidden" style="color:var(--mu);text-align:center;padding:.75rem 0;font-size:12.5px;">
+          Aucun utilisateur ne correspond à cette recherche.
+        </p>
+      </section>
+    <?php endif; ?>
+  </aside>
+
+  <!-- COLONNE DROITE : Demandes d'adhésion + Publications du groupe + Jointure 3 entités -->
+  <div class="c8 stack">
+    <?php if ($isOwner && !empty($demandesAdhesion)): ?>
+      <section class="card" style="border-color:color-mix(in oklab, var(--warn) 50%, var(--bd));">
+        <div class="card-h">
+          <h2>Demandes d’adhésion en attente</h2>
+          <span class="chip warn"><i></i><?= count($demandesAdhesion) ?> en attente</span>
+        </div>
+        <p style="color:var(--mu);font-size:13px;margin-bottom:.9rem;">
+          L’adhésion à un groupe nécessite votre acceptation en tant qu’administrateur du groupe.
+        </p>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Patient</th>
+                <th>Email</th>
+                <th>Date demande</th>
+                <th style="text-align:right;">Décision</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($demandesAdhesion as $dem): ?>
+                <tr>
+                  <td><strong><?= e($dem->getNomUser()) ?></strong></td>
+                  <td><?= e($dem->getEmailUser()) ?></td>
+                  <td><?= e(substr($dem->getDateDemande(), 0, 16)) ?></td>
+                  <td style="text-align:right;">
+                    <div class="acts" style="justify-content:flex-end;">
+                      <form method="post" action="<?= e(url('groupe-adhesion-approve')) ?>"
+                            data-confirm="Accepter la demande d’adhésion de <?= e($dem->getNomUser()) ?> ?" data-confirm-btn="Accepter">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="id_groupe" value="<?= $groupe->getId() ?>">
+                        <input type="hidden" name="id_user" value="<?= $dem->getIdUser() ?>">
+                        <button type="submit" class="btn sm ok">
+                          <svg class="ic"><use href="#i-check"/></svg> Accepter
+                        </button>
+                      </form>
+                      <form method="post" action="<?= e(url('groupe-adhesion-reject')) ?>"
+                            data-confirm="Refuser la demande d’adhésion de <?= e($dem->getNomUser()) ?> ?" data-confirm-btn="Refuser">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="id_groupe" value="<?= $groupe->getId() ?>">
+                        <input type="hidden" name="id_user" value="<?= $dem->getIdUser() ?>">
+                        <button type="submit" class="btn sm bad">
+                          <svg class="ic"><use href="#i-x"/></svg> Refuser
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    <?php endif; ?>
+
+    <!-- SECTION PUBLICATIONS DU GROUPE -->
+    <section class="card">
+      <div class="card-h">
+        <div>
+          <small class="eyebrow">Espace d’échange intra-groupe</small>
+          <h2 style="font-size:1.2rem;margin-top:.1rem;">Publications de « <?= e($groupe->getNom()) ?> »</h2>
+        </div>
+        <?php if ($isMember && $isApproved): ?>
+          <a href="<?= e(url('publication-form', ['groupe_id' => $groupe->getId()])) ?>" class="btn pri">
+            <svg class="ic"><use href="#i-plus"/></svg> Nouvelle publication
+          </a>
+        <?php endif; ?>
+      </div>
+
+      <?php if (!$isApproved): ?>
+        <div class="warnbox" style="padding:1.5rem;justify-content:center;text-align:center;flex-direction:column;">
+          <svg class="ic" style="width:2rem;height:2rem;"><use href="#i-clock"/></svg>
+          <strong>Groupe en attente de validation</strong>
+          <span>Les publications et discussions seront accessibles dès que le groupe aura été approuvé par l’administrateur.</span>
+        </div>
+      <?php elseif (!$isMember): ?>
+        <div style="text-align:center;padding:2.5rem 1rem;border:1px dashed var(--bd);border-radius:16px;">
+          <svg class="ic" style="width:2.3rem;height:2.3rem;color:var(--mu);margin:0 auto .6rem;"><use href="#i-lock"/></svg>
+          <h3 style="margin-bottom:.35rem;">Contenu réservé aux membres</h3>
+          <p style="color:var(--mu);margin-bottom:1.1rem;">
+            Rejoignez ce groupe pour consulter ses publications, rechercher des discussions, aimer et commenter.
+          </p>
+          <?php if ($adhesionStatus === 'en_attente'): ?>
+            <span class="chip warn"><i></i>Demande d’adhésion en cours d’examen</span>
+          <?php else: ?>
+            <form method="post" action="<?= e(url('groupe-join')) ?>"
+                  onsubmit="return confirmSubmit(this, 'Confirmation', 'Demander à rejoindre ce groupe ?', 'Rejoindre')">
+              <?= csrf_field() ?>
+              <input type="hidden" name="id" value="<?= $groupe->getId() ?>">
+              <button type="submit" class="btn pri">
+                <svg class="ic"><use href="#i-user-plus"/></svg> Demander à rejoindre
+              </button>
+            </form>
+          <?php endif; ?>
+        </div>
+      <?php else: ?>
+        <!-- Recherche et filtres limités UNIQUEMENT à ce groupe (temps réel au clavier) -->
+        <form onsubmit="return false;" style="display:grid;gap:.65rem;margin-bottom:1.15rem;">
+          <input type="hidden" id="livePubGroupId" value="<?= $groupe->getId() ?>">
+          <div class="search-box">
+            <svg class="ic ic-l"><use href="#i-search"/></svg>
+            <input type="text" id="livePubQ" name="q" class="f-ctrl" placeholder="Rechercher une publication dans ce groupe (mot-clé, titre, contenu)..." value="<?= e($q) ?>" autocomplete="off">
           </div>
-        </article>
-      <?php endforeach; ?>
-    </div>
-  <?php endif; ?>
-<?php endif; ?>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;">
+            <select id="livePubCat" name="cat" class="f-ctrl">
+              <option value="">Toutes catégories</option>
+              <?php foreach (['Diabète', 'Nutrition', 'Sport', 'Bien-être', 'Prévention', 'Autre'] as $cOpt): ?>
+                <option value="<?= e($cOpt) ?>" <?= $cat === $cOpt ? 'selected' : '' ?>><?= e($cOpt) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <select id="livePubType" name="type" class="f-ctrl">
+              <option value="">Tous types</option>
+              <option value="question" <?= $type === 'question' ? 'selected' : '' ?>>Questions</option>
+              <option value="experience" <?= $type === 'experience' ? 'selected' : '' ?>>Expériences</option>
+              <option value="conseil" <?= $type === 'conseil' ? 'selected' : '' ?>>Conseils</option>
+            </select>
+            <select id="livePubTri" name="tri" class="f-ctrl">
+              <option value="recent" <?= $tri === 'recent' ? 'selected' : '' ?>>Plus récentes</option>
+              <option value="ancien" <?= $tri === 'ancien' ? 'selected' : '' ?>>Plus anciennes</option>
+              <option value="likes" <?= $tri === 'likes' ? 'selected' : '' ?>>Plus aimées</option>
+            </select>
+          </div>
+        </form>
+
+        <div id="pubsListContainer">
+          <?php require __DIR__ . '/_publications-list.php'; ?>
+        </div>
+
+        <div id="pubsPagContainer" style="margin-top:1rem;">
+          <?= pagination($pagePub, $pagesPub, 'groupe-detail', $qsPub, 'pp') ?>
+        </div>
+      <?php endif; ?>
+    </section>
+
+    <!-- Jointure Groupe / Publication / Commentaire : derniers échanges -->
+    <?php if ($isMember && $isApproved && !empty($derniersCommentaires)): ?>
+      <section class="card">
+        <div class="card-h">
+          <div>
+            <small class="eyebrow">Activité en direct (Groupe · Publication · Commentaire)</small>
+            <h2 style="margin-top:.1rem;">Derniers commentaires du groupe</h2>
+          </div>
+        </div>
+        <ol class="tl">
+          <?php foreach ($derniersCommentaires as $dc): ?>
+            <li>
+              <span class="node"><svg class="ic"><use href="#i-chat"/></svg></span>
+              <div class="tl-b">
+                <div class="tl-h">
+                  <b><?= e($dc->getNomAuteur()) ?></b>
+                  <small>sur « <a class="lnk" href="<?= e(url('publication-detail', ['id' => $dc->getIdPublication()])) ?>"><?= e($dc->getTitrePublication()) ?></a> »</small>
+                </div>
+                <p style="color:var(--fg);font-size:13px;"><?= e(mb_strimwidth($dc->getContenu(), 0, 120, '...')) ?></p>
+                <small><?= e(substr($dc->getDateCommentaire(), 0, 16)) ?> · <?= e($dc->getNomGroupe()) ?></small>
+              </div>
+              <a href="<?= e(url('publication-detail', ['id' => $dc->getIdPublication()])) ?>" class="btn sm">Voir</a>
+            </li>
+          <?php endforeach; ?>
+        </ol>
+      </section>
+    <?php endif; ?>
+  </div>
+</div>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Carnet de Sara Trabelsi · Nébula Care</title>
+  <script>if (localStorage.getItem('d') === '1') document.documentElement.classList.add('d');</script>
+  <link rel="stylesheet" href="dossier.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--p)"/><stop offset="1" stop-color="var(--p2)"/></linearGradient>
+    <symbol id="i-syringe" viewBox="0 0 24 24"><path d="m18 2 4 4M17 7l3-3M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5M9 11l4 4M5 19l-3 3M14 4l6 6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5z"/><path d="M4 19a2 2 0 012-2h13"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3zM12 10v5M12 18v.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 004 0"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11l-9 9a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="#"><span class="logo"><svg class="ic"><use href="#i-syringe"/></svg></span>Nébula<small>Care</small></a>
+    <nav class="nav">
+      <a href="#" class="on"><svg class="ic"><use href="#i-book"/></svg><span>Carnets</span></a>
+    </nav>
+  </aside>
+
+  <div class="wrap">
+    <header class="top">
+      <h1>Carnet de Sara Trabelsi</h1>
+      <button class="ib" id="theme" title="Mode clair / sombre" aria-label="Mode clair / sombre">
+        <svg class="ic m"><use href="#i-moon"/></svg>
+        <svg class="ic s"><use href="#i-sun"/></svg>
+      </button>
+      <span class="me">
+        <span class="av" style="--h:210">DB</span>
+        <span><b>Dr. Ben Salah</b><small>Médecin</small></span>
+      </span>
+    </header>
+
+    <main class="pg">
+      <p class="crumb"><a href="#">← Tous les carnets</a></p>
+
+      <div class="g">
+        <aside class="c4 stack">
+          <section class="card prof">
+            <span class="av big" style="--h:195">ST</span>
+            <h2>Sara Trabelsi</h2>
+            <p>28 ans · né(e) le 14/05/1998</p>
+            <dl>
+              <dt>Groupe sanguin</dt><dd><span class="chip prog"><i></i>A+</span></dd>
+              <dt>Téléphone</dt><dd>22123456</dd>
+              <dt>Allergies</dt><dd>Aucune connue</dd>
+            </dl>
+            <div class="acts wrapx">
+              <button class="btn pri"><svg class="ic"><use href="#i-plus"/></svg>Vaccination</button>
+              <button class="btn"><svg class="ic"><use href="#i-edit"/></svg>Modifier</button>
+              <button class="btn" onclick="print()"><svg class="ic"><use href="#i-print"/></svg>Imprimer</button>
+              <button class="btn bad"><svg class="ic"><use href="#i-trash"/></svg>Supprimer</button>
+            </div>
+          </section>
+
+          <section class="card shieldcard gold">
+            <div class="rg">
+              <svg viewBox="0 0 36 36" class="ringsvg">
+                <circle class="rt" cx="18" cy="18" r="15.9155"/>
+                <circle class="rf" cx="18" cy="18" r="15.9155" stroke-dasharray="67 100" transform="rotate(-90 18 18)"/>
+                <text x="18" y="18" text-anchor="middle" class="rn">67%</text>
+                <text x="18" y="23" text-anchor="middle" class="rl">score</text>
+              </svg>
+            </div>
+            <div>
+              <small class="eyebrow">Bouclier santé</small>
+              <h3>Or</h3>
+              <p>2 vaccinations sur 3 à jour.</p>
+            </div>
+          </section>
+        </aside>
+
+        <section class="card c8">
+          <div class="card-h">
+            <h2>Historique des vaccinations</h2>
+            <span class="chip prog"><i></i>67% complété</span>
+          </div>
+          <div class="bar"><i style="width:67%"></i></div>
+          <div class="nextbox">
+            <svg class="ic"><use href="#i-clock"/></svg>
+            <span>Prochaine : <b>Rappel Grippe</b> — dans 12 jours</span>
+          </div>
+
+          <ol class="tl">
+            <li class="fait">
+              <span class="node"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div class="tl-b">
+                <div class="tl-h"><b>DTP</b><small>dose 1</small><span class="chip fait"><i></i>Fait</span></div>
+                <p>10/03/2025 · effectuée · <a class="lnk" href="#"><svg class="ic"><use href="#i-clip"/></svg>Justificatif</a></p>
+              </div>
+            </li>
+            <li class="prog">
+              <span class="node"><svg class="ic"><use href="#i-clock"/></svg></span>
+              <div class="tl-b">
+                <div class="tl-h"><b>Rappel Grippe</b><small>dose 2</small><span class="chip prog"><i></i>Programmée</span></div>
+                <p>16/12/2026 · dans 12 jours</p>
+              </div>
+              <div class="acts">
+                <button class="ib ok" title="Marquer comme effectuée"><svg class="ic"><use href="#i-check"/></svg></button>
+                <button class="ib" title="Modifier"><svg class="ic"><use href="#i-edit"/></svg></button>
+                <button class="ib bad" title="Supprimer"><svg class="ic"><use href="#i-trash"/></svg></button>
+              </div>
+            </li>
+            <li class="retard">
+              <span class="node"><svg class="ic"><use href="#i-alert"/></svg></span>
+              <div class="tl-b">
+                <div class="tl-h"><b>Hépatite B</b><small>dose 3</small><span class="chip retard"><i></i>En retard</span><span class="chip warn"><i></i>Rappel envoyé</span></div>
+                <p>01/11/2026 · en retard de 33 jours</p>
+              </div>
+              <div class="acts">
+                <button class="ib ok" title="Marquer comme effectuée"><svg class="ic"><use href="#i-check"/></svg></button>
+                <button class="ib warn" title="Relancer le patient"><svg class="ic"><use href="#i-bell"/></svg></button>
+              </div>
+            </li>
+          </ol>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="dossier.js"></script>
+</body>
+</html>

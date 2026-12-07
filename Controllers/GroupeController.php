@@ -34,6 +34,81 @@ class GroupeController extends Controller
         return $e;
     }
 
+    private function buildGroupFilter(string $onglet, string $q, string $statut): array
+    {
+        $uid = (int)$this->uid;
+        $w = "(g.statut = 'approuve' OR g.id_createur = $uid)";
+        $p = [];
+
+        if ($onglet === 'crees') {
+            $w = "g.id_createur = $uid";
+        } elseif ($onglet === 'rejoints') {
+            $w = "g.id_createur != $uid AND EXISTS(SELECT 1 FROM membre_groupe mr WHERE mr.id_groupe = g.id AND mr.id_user = $uid AND mr.statut = 'accepte')";
+        }
+
+        if ($q !== '') {
+            $w .= " AND (g.nom LIKE :q OR g.description LIKE :q OR CONCAT(u.prenom, ' ', u.nom) LIKE :q)";
+            $p['q'] = '%' . $q . '%';
+        }
+
+        if ($statut !== '' && in_array($statut, self::STATUTS, true)) {
+            $w .= " AND g.statut = :s";
+            $p['s'] = $statut;
+        }
+
+        return [$w, $p];
+    }
+
+    private function fetchGroupList(string $onglet, string $q, string $statut, ?int $limit = null, int $offset = 0): array
+    {
+        $uid = (int)$this->uid;
+        [$w, $p] = $this->buildGroupFilter($onglet, $q, $statut);
+
+        $countSql = "SELECT COUNT(DISTINCT g.id)
+                     FROM groupe g
+                     JOIN user u ON u.id = g.id_createur
+                     WHERE $w";
+        $total = (int)$this->run($countSql, $p)->fetchColumn();
+
+        // Requête avec JOINTURE ENTRE LES 3 ENTITÉS : groupe <-> publication <-> commentaire
+        $sql = "SELECT g.*, CONCAT(u.prenom, ' ', u.nom) AS nom_createur,
+                  (SELECT COUNT(*) FROM membre_groupe m2 WHERE m2.id_groupe = g.id AND m2.statut = 'accepte') AS nb_membres,
+                  (SELECT m3.statut FROM membre_groupe m3 WHERE m3.id_groupe = g.id AND m3.id_user = $uid) AS statut_adhesion,
+                  IF(g.id_createur = $uid, 1, 0) AS est_createur,
+                  IF(EXISTS(SELECT 1 FROM membre_groupe m4 WHERE m4.id_groupe = g.id AND m4.id_user = $uid AND m4.statut = 'accepte'), 1, 0) AS est_membre,
+                  COUNT(DISTINCT p.id) AS nb_publications,
+                  COUNT(DISTINCT c.id) AS nb_commentaires
+                FROM groupe g
+                JOIN user u ON u.id = g.id_createur
+                LEFT JOIN publication p ON p.id_groupe = g.id AND p.statut IN ('publiee', 'signalee')
+                LEFT JOIN commentaire c ON c.id_publication = p.id AND c.statut IN ('publie', 'signale')
+                WHERE $w
+                GROUP BY g.id
+                ORDER BY g.date_creation DESC, g.id DESC";
+
+        $pList = $p;
+        if ($limit !== null) {
+            $sql .= " LIMIT :lim OFFSET :off";
+            $pList['lim'] = $limit;
+            $pList['off'] = $offset;
+        }
+
+        $rows = $this->run($sql, $pList)->fetchAll();
+        $groupes = array_map([$this, 'hydrateGroupe'], $rows);
+
+        return [$groupes, $total];
+    }
+
+    private function getTabCounts(): array
+    {
+        $uid = (int)$this->uid;
+        return [
+            'tous'     => (int)$this->run("SELECT COUNT(*) FROM groupe g WHERE (g.statut = 'approuve' OR g.id_createur = $uid)")->fetchColumn(),
+            'crees'    => (int)$this->run("SELECT COUNT(*) FROM groupe g WHERE g.id_createur = $uid")->fetchColumn(),
+            'rejoints' => (int)$this->run("SELECT COUNT(*) FROM groupe g JOIN membre_groupe m ON m.id_groupe = g.id WHERE m.id_user = $uid AND m.statut = 'accepte' AND g.id_createur != $uid")->fetchColumn(),
+        ];
+    }
+
     public function home(): void
     {
         $this->redirect('groupes');
@@ -41,96 +116,79 @@ class GroupeController extends Controller
 
     public function index(): void
     {
-        $mine = ($_GET['onglet'] ?? '') === 'mes';
+        $onglet = $_GET['onglet'] ?? 'tous';
+        if (!in_array($onglet, ['tous', 'crees', 'rejoints'], true)) {
+            $onglet = 'tous';
+        }
         $q = trim($_GET['q'] ?? '');
         $statut = $_GET['statut'] ?? '';
-        $uid = (int)$this->uid;
 
-        $w = "1=1";
-        $p = [];
-
-        if ($mine) {
-            $w .= " AND (g.id_createur = $uid OR (m.id_user = $uid AND m.statut = 'accepte'))";
-        }
-
-        if ($q !== '') {
-            $w .= " AND (g.nom LIKE :q OR g.description LIKE :q)";
-            $p['q'] = '%' . $q . '%';
-        }
-
-        if ($statut !== '' && in_array($statut, self::STATUTS, true)) {
-            $w .= " AND g.statut = :s";
-            $p['s'] = $statut;
-        }
-
-        $countSql = "SELECT COUNT(DISTINCT g.id) FROM groupe g 
-                     LEFT JOIN membre_groupe m ON m.id_groupe = g.id AND m.id_user = $uid 
-                     WHERE $w";
-        $total = (int)$this->run($countSql, $p)->fetchColumn();
-        $pages = max(1, (int)ceil($total / PER_PAGE));
+        [, $totalPre] = $this->fetchGroupList($onglet, $q, $statut, 1, 0);
+        $pages = max(1, (int)ceil($totalPre / PER_PAGE));
         $page = min($pages, max(1, (int)($_GET['p'] ?? 1)));
         $offset = ($page - 1) * PER_PAGE;
 
-        $sql = "SELECT g.*, CONCAT(u.prenom, ' ', u.nom) AS nom_createur,
-                  (SELECT COUNT(*) FROM membre_groupe m2 WHERE m2.id_groupe = g.id AND m2.statut = 'accepte') AS nb_membres,
-                  (SELECT m3.statut FROM membre_groupe m3 WHERE m3.id_groupe = g.id AND m3.id_user = $uid) AS statut_adhesion,
-                  IF(g.id_createur = $uid, 1, 0) AS est_createur,
-                  IF(EXISTS(SELECT 1 FROM membre_groupe m4 WHERE m4.id_groupe = g.id AND m4.id_user = $uid AND m4.statut = 'accepte'), 1, 0) AS est_membre
-                FROM groupe g
-                JOIN user u ON u.id = g.id_createur
-                LEFT JOIN membre_groupe m ON m.id_groupe = g.id AND m.id_user = $uid
-                WHERE $w
-                GROUP BY g.id
-                ORDER BY g.date_creation DESC, g.id DESC
-                LIMIT :lim OFFSET :off";
+        [$groupes, $total] = $this->fetchGroupList($onglet, $q, $statut, PER_PAGE, $offset);
+        $tabCounts = $this->getTabCounts();
 
-        $pList = $p;
-        $pList['lim'] = PER_PAGE;
-        $pList['off'] = $offset;
+        $this->render(
+            'front/groupes',
+            compact('groupes', 'onglet', 'q', 'statut', 'page', 'pages', 'total', 'tabCounts'),
+            'front',
+            'Groupes de soutien',
+            'groupes',
+            'Groupes de soutien'
+        );
+    }
 
-        $rows = $this->run($sql, $pList)->fetchAll();
-        $groupes = array_map([$this, 'hydrateGroupe'], $rows);
+    /**
+     * Endpoint AJAX pour la recherche instantanée à chaque frappe sur le clavier
+     */
+    public function liveSearch(): void
+    {
+        $onglet = $_GET['onglet'] ?? 'tous';
+        if (!in_array($onglet, ['tous', 'crees', 'rejoints'], true)) {
+            $onglet = 'tous';
+        }
+        $q = trim($_GET['q'] ?? '');
+        $statut = $_GET['statut'] ?? '';
 
-        $this->render('front/groupes', compact('groupes', 'mine', 'q', 'statut', 'page', 'pages', 'total'), 'front', 'Groupes de soutien', 'groupes');
+        [, $totalPre] = $this->fetchGroupList($onglet, $q, $statut, 1, 0);
+        $pages = max(1, (int)ceil($totalPre / PER_PAGE));
+        $page = min($pages, max(1, (int)($_GET['p'] ?? 1)));
+        $offset = ($page - 1) * PER_PAGE;
+
+        [$groupes, $total] = $this->fetchGroupList($onglet, $q, $statut, PER_PAGE, $offset);
+        $qs = ['q' => $q, 'statut' => $statut, 'onglet' => $onglet];
+
+        $cardsHtml = $this->renderPartial('front/_groupes-list', compact('groupes', 'onglet'));
+        $paginationHtml = pagination($page, $pages, 'groupes', $qs);
+
+        $this->jsonResponse([
+            'cardsHtml'      => $cardsHtml,
+            'paginationHtml' => $paginationHtml,
+            'total'          => $total,
+            'page'           => $page,
+            'pages'          => $pages
+        ]);
     }
 
     public function export(): void
     {
-        $mine = ($_GET['onglet'] ?? '') === 'mes';
+        $onglet = $_GET['onglet'] ?? 'tous';
+        if (!in_array($onglet, ['tous', 'crees', 'rejoints'], true)) {
+            $onglet = 'tous';
+        }
         $q = trim($_GET['q'] ?? '');
         $statut = $_GET['statut'] ?? '';
-        $uid = (int)$this->uid;
 
-        $w = "1=1";
-        $p = [];
+        [$groupes] = $this->fetchGroupList($onglet, $q, $statut, null, 0);
+        $labels = ['tous' => 'Tous les groupes', 'crees' => 'Mes groupes créés', 'rejoints' => 'Groupes rejoints'];
+        $filtreLabel = $labels[$onglet] ?? 'Tous les groupes';
+        if ($statut !== '') $filtreLabel .= ' (' . $statut . ')';
+        if ($q !== '') $filtreLabel .= ' — Recherche : "' . $q . '"';
 
-        if ($mine) {
-            $w .= " AND (g.id_createur = $uid OR (m.id_user = $uid AND m.statut = 'accepte'))";
-        }
-        if ($q !== '') {
-            $w .= " AND (g.nom LIKE :q OR g.description LIKE :q)";
-            $p['q'] = '%' . $q . '%';
-        }
-        if ($statut !== '' && in_array($statut, self::STATUTS, true)) {
-            $w .= " AND g.statut = :s";
-            $p['s'] = $statut;
-        }
-
-        $sql = "SELECT g.*, CONCAT(u.prenom, ' ', u.nom) AS nom_createur,
-                  (SELECT COUNT(*) FROM membre_groupe m2 WHERE m2.id_groupe = g.id AND m2.statut = 'accepte') AS nb_membres,
-                  (SELECT m3.statut FROM membre_groupe m3 WHERE m3.id_groupe = g.id AND m3.id_user = $uid) AS statut_adhesion,
-                  IF(g.id_createur = $uid, 1, 0) AS est_createur,
-                  IF(EXISTS(SELECT 1 FROM membre_groupe m4 WHERE m4.id_groupe = g.id AND m4.id_user = $uid AND m4.statut = 'accepte'), 1, 0) AS est_membre
-                FROM groupe g
-                JOIN user u ON u.id = g.id_createur
-                LEFT JOIN membre_groupe m ON m.id_groupe = g.id AND m.id_user = $uid
-                WHERE $w
-                GROUP BY g.id
-                ORDER BY g.date_creation DESC";
-
-        $rows = $this->run($sql, $p)->fetchAll();
-        $groupes = array_map([$this, 'hydrateGroupe'], $rows);
-        $this->exporterCsv($groupes);
+        $this->exporterExcel($groupes, $filtreLabel);
     }
 
     public function form(): void
@@ -145,7 +203,6 @@ class GroupeController extends Controller
                 $this->flash('danger', 'Groupe introuvable.');
                 $this->redirect('groupes');
             }
-            // SEUL LE PROPRIÉTAIRE PEUT MODIFIER SON GROUPE
             if ($g->getIdCreateur() !== $this->uid) {
                 $this->flash('danger', 'Accès refusé : la modification ne peut s’appliquer que pour le créateur propriétaire du groupe.');
                 $this->redirect('groupe-detail', ['id' => $id]);
@@ -154,11 +211,19 @@ class GroupeController extends Controller
             $old = [
                 'nom'         => $g->getNom(),
                 'description' => $g->getDescription(),
-                'regles'      => $g->getRegles()
+                'regles'      => $g->getRegles(),
+                'logo'        => $g->getLogo()
             ];
         }
 
-        $this->render('front/groupe-form', ['id' => $id, 'old' => $old, 'errors' => [], 'groupe' => $groupe], 'front', $id ? 'Modifier le groupe' : 'Créer un groupe', 'groupe-form');
+        $this->render(
+            'front/groupe-form',
+            ['id' => $id, 'old' => $old, 'errors' => [], 'groupe' => $groupe],
+            'front',
+            $id ? 'Modifier le groupe' : 'Créer un groupe',
+            'groupe-form',
+            $id ? 'Modifier mon groupe' : 'Créer un nouveau groupe'
+        );
     }
 
     public function save(): void
@@ -175,36 +240,86 @@ class GroupeController extends Controller
             'regles'      => trim($_POST['regles'] ?? '')
         ];
 
+        $existingGroupe = null;
         if ($id) {
-            $g = $this->trouverGroupe($id);
-            if (!$g || $g->getIdCreateur() !== $this->uid) {
+            $existingGroupe = $this->trouverGroupe($id);
+            if (!$existingGroupe || $existingGroupe->getIdCreateur() !== $this->uid) {
                 $this->flash('danger', 'Accès refusé : seule la personne propriétaire peut modifier ce groupe.');
                 $this->redirect('groupes');
             }
         }
 
         $errors = $this->valider($d);
+
+        // Upload du logo du groupe (optionnel, JPG/PNG/GIF/WEBP max 3 Mo)
+        $logoError = null;
+        $uploadedLogo = null;
+        if (!empty($_FILES['logo']['name'])) {
+            $uploadedLogo = $this->uploadFile($_FILES['logo'], 'groupes', ['jpg', 'jpeg', 'png', 'gif', 'webp'], 3 * 1024 * 1024, $logoError);
+            if ($logoError !== null) {
+                $errors['logo'] = $logoError;
+            }
+        }
+
         if ($errors) {
-            $this->render('front/groupe-form', ['id' => $id, 'old' => $d, 'errors' => $errors], 'front', $id ? 'Modifier le groupe' : 'Créer un groupe', 'groupe-form');
+            $d['logo'] = $existingGroupe ? $existingGroupe->getLogo() : null;
+            $this->render(
+                'front/groupe-form',
+                ['id' => $id, 'old' => $d, 'errors' => $errors, 'groupe' => $existingGroupe],
+                'front',
+                $id ? 'Modifier le groupe' : 'Créer un groupe',
+                'groupe-form'
+            );
             return;
+        }
+
+        $logoPath = $existingGroupe ? $existingGroupe->getLogo() : null;
+        if (!empty($_POST['remove_logo']) && $logoPath) {
+            $fullOld = __DIR__ . '/../' . $logoPath;
+            if (is_file($fullOld)) @unlink($fullOld);
+            $logoPath = null;
+        }
+        if ($uploadedLogo !== null) {
+            if ($logoPath) {
+                $fullOld = __DIR__ . '/../' . $logoPath;
+                if (is_file($fullOld)) @unlink($fullOld);
+            }
+            $logoPath = $uploadedLogo;
         }
 
         $p = [
             'nom'         => $d['nom'],
             'description' => $d['description'],
-            'regles'      => $d['regles']
+            'regles'      => $d['regles'],
+            'logo'        => $logoPath
         ];
 
         if ($id) {
-            $this->run("UPDATE groupe SET nom = :nom, description = :description, regles = :regles WHERE id = :id AND id_createur = :uid", $p + ['id' => $id, 'uid' => $this->uid]);
+            // Si le groupe avait été rejeté, la modification le repasse en attente d'approbation
+            $this->run(
+                "UPDATE groupe
+                 SET nom = :nom, description = :description, regles = :regles, logo = :logo,
+                     statut = IF(statut = 'rejete', 'en_attente', statut),
+                     motif_rejet = IF(statut = 'rejete', NULL, motif_rejet)
+                 WHERE id = :id AND id_createur = :uid",
+                $p + ['id' => $id, 'uid' => $this->uid]
+            );
             $this->flash('success', 'Le groupe a été modifié avec succès.');
             $this->redirect('groupe-detail', ['id' => $id]);
         } else {
-            $this->run("INSERT INTO groupe (nom, description, regles, statut, id_createur) VALUES (:nom, :description, :regles, 'approuve', :uid)", $p + ['uid' => $this->uid]);
+            // Tout nouveau groupe démarre avec statut = 'en_attente' (approbation admin requise)
+            $this->run(
+                "INSERT INTO groupe (nom, description, regles, logo, statut, id_createur)
+                 VALUES (:nom, :description, :regles, :logo, 'en_attente', :uid)",
+                $p + ['uid' => $this->uid]
+            );
             $newId = (int)$this->db->lastInsertId();
-            // Le créateur est automatiquement membre actif de son propre groupe
-            $this->run("INSERT INTO membre_groupe (id_user, id_groupe, statut, date_demande, date_adhesion) VALUES (:uid, :gid, 'accepte', NOW(), NOW())", ['uid' => $this->uid, 'gid' => $newId]);
-            $this->flash('success', 'Votre groupe a été créé avec succès.');
+            $this->run(
+                "INSERT INTO membre_groupe (id_user, id_groupe, statut, date_demande, date_adhesion)
+                 VALUES (:uid, :gid, 'accepte', NOW(), NOW())",
+                ['uid' => $this->uid, 'gid' => $newId]
+            );
+            $this->flash('success', 'Votre groupe a été créé ! Il est actuellement « En attente » de validation par l’administrateur.');
             $this->redirect('groupe-detail', ['id' => $newId]);
         }
     }
@@ -217,11 +332,15 @@ class GroupeController extends Controller
         $this->csrfCheck();
         $id = (int)($_POST['id'] ?? 0);
 
-        // SEUL LE PROPRIÉTAIRE PEUT SUPPRIMER
         $g = $this->trouverGroupe($id);
         if (!$g || $g->getIdCreateur() !== $this->uid) {
             $this->flash('danger', 'Accès refusé : la suppression ne peut s’appliquer que pour le créateur propriétaire du groupe.');
             $this->redirect('groupes');
+        }
+
+        if ($g->getLogo()) {
+            $full = __DIR__ . '/../' . $g->getLogo();
+            if (is_file($full)) @unlink($full);
         }
 
         $this->run("DELETE FROM groupe WHERE id = :id AND id_createur = :uid", ['id' => $id, 'uid' => $this->uid]);
@@ -229,35 +348,96 @@ class GroupeController extends Controller
         $this->redirect('groupes');
     }
 
+    private function fetchGroupPublications(int $gid, string $q, string $cat, string $type, string $tri, int $page, int $perPage = 4): array
+    {
+        $uid = (int)$this->uid;
+        $wPub = "p.id_groupe = :gid AND p.statut IN ('publiee', 'signalee')";
+        $pPub = ['gid' => $gid];
+
+        if ($q !== '') {
+            $wPub .= " AND (p.titre LIKE :q OR p.contenu LIKE :q)";
+            $pPub['q'] = '%' . $q . '%';
+        }
+        if ($cat !== '') {
+            $wPub .= " AND p.categorie = :cat";
+            $pPub['cat'] = $cat;
+        }
+        if ($type !== '' && in_array($type, ['question', 'experience', 'conseil'], true)) {
+            $wPub .= " AND p.type_publication = :type";
+            $pPub['type'] = $type;
+        }
+
+        $totalPub = (int)$this->run("SELECT COUNT(*) FROM publication p WHERE $wPub", $pPub)->fetchColumn();
+        $pagesPub = max(1, (int)ceil($totalPub / $perPage));
+        $page = min($pagesPub, max(1, $page));
+        $offset = ($page - 1) * $perPage;
+
+        $orderSql = "p.date_publication DESC, p.id DESC";
+        if ($tri === 'ancien') {
+            $orderSql = "p.date_publication ASC, p.id ASC";
+        } elseif ($tri === 'likes') {
+            $orderSql = "nb_likes DESC, p.date_publication DESC";
+        }
+
+        // JOINTURE ENTRE LES 3 ENTITÉS : groupe <-> publication <-> commentaire
+        $sqlPub = "SELECT p.*, CONCAT(u.prenom, ' ', u.nom) AS nom_auteur, g.nom AS nom_groupe,
+                      (SELECT COUNT(*) FROM publication_like pl WHERE pl.id_publication = p.id AND pl.type = 'like') AS nb_likes,
+                      (SELECT COUNT(*) FROM publication_like pl_d WHERE pl_d.id_publication = p.id AND pl_d.type = 'dislike') AS nb_dislikes,
+                      COUNT(DISTINCT c.id) AS nb_commentaires,
+                      (SELECT pl2.type FROM publication_like pl2 WHERE pl2.id_publication = p.id AND pl2.id_user = $uid LIMIT 1) AS user_reaction
+                   FROM publication p
+                   JOIN groupe g ON g.id = p.id_groupe
+                   JOIN user u ON u.id = p.id_utilisateur
+                   LEFT JOIN commentaire c ON c.id_publication = p.id AND c.statut IN ('publie', 'signale')
+                   WHERE $wPub
+                   GROUP BY p.id
+                   ORDER BY $orderSql
+                   LIMIT :lim OFFSET :off";
+
+        $pList = $pPub;
+        $pList['lim'] = $perPage;
+        $pList['off'] = $offset;
+
+        $rowsPub = $this->run($sqlPub, $pList)->fetchAll();
+        $publications = array_map([$this, 'hydratePublication'], $rowsPub);
+
+        return [$publications, $totalPub, $page, $pagesPub];
+    }
+
     public function detail(): void
     {
         $id = (int)($_GET['id'] ?? 0);
         $groupe = $this->trouverGroupe($id);
 
-        if (!$groupe) {
-            $this->flash('danger', 'Groupe introuvable.');
+        if (!$groupe || ($groupe->getStatut() !== 'approuve' && $groupe->getIdCreateur() !== $this->uid)) {
+            $this->flash('danger', 'Groupe introuvable ou non accessible pour le moment.');
             $this->redirect('groupes');
         }
 
         // Membres actifs du groupe
-        $membres = $this->run("SELECT u.id, CONCAT(u.prenom, ' ', u.nom) AS nom, u.identifiant, m.date_adhesion,
-                                     IF(u.id = :owner, 1, 0) AS est_createur
-                              FROM membre_groupe m
-                              JOIN user u ON u.id = m.id_user
-                              WHERE m.id_groupe = :gid AND m.statut = 'accepte'
-                              ORDER BY est_createur DESC, m.date_adhesion ASC",
-                              ['gid' => $id, 'owner' => $groupe->getIdCreateur()])->fetchAll();
+        $membres = $this->run(
+            "SELECT u.id, CONCAT(u.prenom, ' ', u.nom) AS nom, u.identifiant, m.date_adhesion,
+                    IF(u.id = :owner, 1, 0) AS est_createur
+             FROM membre_groupe m
+             JOIN user u ON u.id = m.id_user
+             WHERE m.id_groupe = :gid AND m.statut = 'accepte'
+             ORDER BY est_createur DESC, m.date_adhesion ASC",
+            ['gid' => $id, 'owner' => $groupe->getIdCreateur()]
+        )->fetchAll();
 
-        // Si l'utilisateur est le créateur du groupe : récupérer les demandes d'adhésion en attente
+        // Demandes d'adhésion en attente (visibles uniquement par le créateur)
         $demandesAdhesion = [];
         if ($groupe->getIdCreateur() === $this->uid) {
-            $rowsDemandes = $this->run("SELECT u.id AS id_user, CONCAT(u.prenom, ' ', u.nom) AS nom_user, u.email AS email_user,
-                                               m.id_groupe, g.nom AS nom_groupe, m.statut, m.date_demande
-                                        FROM membre_groupe m
-                                        JOIN user u ON u.id = m.id_user
-                                        JOIN groupe g ON g.id = m.id_groupe
-                                        WHERE m.id_groupe = :gid AND m.statut = 'en_attente'
-                                        ORDER BY m.date_demande ASC", ['gid' => $id])->fetchAll();
+            $rowsDemandes = $this->run(
+                "SELECT u.id AS id_user, CONCAT(u.prenom, ' ', u.nom) AS nom_user, u.email AS email_user,
+                        m.id_groupe, g.nom AS nom_groupe, m.statut, m.date_demande
+                 FROM membre_groupe m
+                 JOIN user u ON u.id = m.id_user
+                 JOIN groupe g ON g.id = m.id_groupe
+                 WHERE m.id_groupe = :gid AND m.statut = 'en_attente'
+                 ORDER BY m.date_demande ASC",
+                ['gid' => $id]
+            )->fetchAll();
             $demandesAdhesion = array_map(function ($r) {
                 return new DemandeAdhesion(
                     (int)$r['id_user'],
@@ -271,68 +451,120 @@ class GroupeController extends Controller
             }, $rowsDemandes);
         }
 
-        // Si membre actif : charger les publications de CE GROUPE UNIQUEMENT
         $publications = [];
-        $categoriesDispos = [];
+        $totalPub = 0;
+        $pagePub = 1;
+        $pagesPub = 1;
+        $derniersCommentaires = [];
+
         $q = trim($_GET['q'] ?? '');
         $cat = trim($_GET['cat'] ?? '');
         $type = trim($_GET['type'] ?? '');
         $tri = $_GET['tri'] ?? 'recent';
+        $pp = (int)($_GET['pp'] ?? 1);
 
         if ($groupe->getEstMembre()) {
-            $wPub = "p.id_groupe = :gid AND p.statut = 'publiee'";
-            $pPub = ['gid' => $id, 'uid' => $this->uid];
+            [$publications, $totalPub, $pagePub, $pagesPub] = $this->fetchGroupPublications($id, $q, $cat, $type, $tri, $pp, 4);
 
-            if ($q !== '') {
-                $wPub .= " AND (p.titre LIKE :q OR p.contenu LIKE :q)";
-                $pPub['q'] = '%' . $q . '%';
-            }
-            if ($cat !== '') {
-                $wPub .= " AND p.categorie = :cat";
-                $pPub['cat'] = $cat;
-            }
-            if ($type !== '' && in_array($type, ['question', 'experience', 'conseil'], true)) {
-                $wPub .= " AND p.type_publication = :type";
-                $pPub['type'] = $type;
-            }
-
-            $orderSql = "p.date_publication DESC";
-            if ($tri === 'ancien') {
-                $orderSql = "p.date_publication ASC";
-            } elseif ($tri === 'likes') {
-                $orderSql = "nb_likes DESC, p.date_publication DESC";
-            }
-
-            $sqlPub = "SELECT p.*, CONCAT(u.prenom, ' ', u.nom) AS nom_auteur, g.nom AS nom_groupe,
-                          (SELECT COUNT(*) FROM publication_like pl WHERE pl.id_publication = p.id) AS nb_likes,
-                          (SELECT COUNT(*) FROM commentaire c WHERE c.id_publication = p.id AND c.statut != 'supprime') AS nb_commentaires,
-                          IF(EXISTS(SELECT 1 FROM publication_like pl2 WHERE pl2.id_publication = p.id AND pl2.id_user = :uid), 1, 0) AS est_like
-                       FROM publication p
-                       JOIN user u ON u.id = p.id_utilisateur
-                       JOIN groupe g ON g.id = p.id_groupe
-                       WHERE $wPub
-                       ORDER BY $orderSql";
-
-            $rowsPub = $this->run($sqlPub, $pPub)->fetchAll();
-            $publications = array_map([$this, 'hydratePublication'], $rowsPub);
-
-            // Liste des catégories présentes pour les filtres
-            $categoriesDispos = $this->run("SELECT DISTINCT categorie FROM publication WHERE id_groupe = :gid AND statut = 'publiee' ORDER BY categorie", ['gid' => $id])->fetchAll(PDO::FETCH_COLUMN);
+            // Jointure explicite des 3 entités (groupe + publication + commentaire) pour les derniers commentaires du groupe
+            $rowsComms = $this->run(
+                "SELECT c.*, CONCAT(u.prenom, ' ', u.nom) AS nom_auteur,
+                        p.titre AS titre_publication, g.nom AS nom_groupe
+                 FROM commentaire c
+                 JOIN publication p ON p.id = c.id_publication
+                 JOIN groupe g ON g.id = p.id_groupe
+                 JOIN user u ON u.id = c.id_utilisateur
+                 WHERE g.id = :gid AND p.statut IN ('publiee', 'signalee') AND c.statut IN ('publie', 'signale')
+                 ORDER BY c.date_commentaire DESC
+                 LIMIT 5",
+                ['gid' => $id]
+            )->fetchAll();
+            $derniersCommentaires = array_map([$this, 'hydrateCommentaire'], $rowsComms);
         }
 
-        // Liste des patients pour l'invitation par nom dans la plateforme
-        $patientsAInviter = $this->run("SELECT u.id, CONCAT(u.prenom, ' ', u.nom) AS nom_complet, u.identifiant 
-                                        FROM user u 
-                                        WHERE u.role = 'patient' 
-                                          AND u.id != :uid 
-                                          AND u.id NOT IN (SELECT id_user FROM membre_groupe WHERE id_groupe = :gid)
-                                        ORDER BY u.prenom, u.nom",
-                                        ['uid' => $this->uid, 'gid' => $id])->fetchAll();
+        // Liste complète des utilisateurs aléatoires / patients de la plateforme à inviter
+        $patientsAInviter = $this->run(
+            "SELECT u.id, CONCAT(u.prenom, ' ', u.nom) AS nom_complet, u.identifiant, u.email,
+                    IF(EXISTS(SELECT 1 FROM invitation inv WHERE inv.id_groupe = :gid AND inv.id_invite = u.id AND inv.statut = 'en_attente'), 1, 0) AS deja_invite
+             FROM user u
+             WHERE u.role = 'patient'
+               AND u.id != :uid
+               AND u.id NOT IN (SELECT id_user FROM membre_groupe WHERE id_groupe = :gid AND statut = 'accepte')
+             ORDER BY u.prenom, u.nom",
+            ['uid' => $this->uid, 'gid' => $id]
+        )->fetchAll();
 
-        $this->render('front/groupe-detail', compact(
-            'groupe', 'membres', 'demandesAdhesion', 'publications', 'categoriesDispos',
-            'q', 'cat', 'type', 'tri', 'patientsAInviter'
-        ), 'front', $groupe->getNom(), 'groupes');
+        $this->render(
+            'front/groupe-detail',
+            compact(
+                'groupe', 'membres', 'demandesAdhesion', 'publications', 'totalPub', 'pagePub', 'pagesPub',
+                'derniersCommentaires', 'q', 'cat', 'type', 'tri', 'patientsAInviter'
+            ),
+            'front',
+            $groupe->getNom(),
+            'groupes',
+            $groupe->getNom()
+        );
+    }
+
+    /**
+     * Endpoint AJAX pour la recherche instantanée de publications à l'intérieur d'un groupe
+     */
+    public function publicationsSearch(): void
+    {
+        $id = (int)($_GET['id'] ?? 0);
+        $groupe = $this->trouverGroupe($id);
+
+        if (!$groupe || !$groupe->getEstMembre()) {
+            $this->jsonResponse(['error' => 'Non autorisé'], 403);
+        }
+
+        $q = trim($_GET['q'] ?? '');
+        $cat = trim($_GET['cat'] ?? '');
+        $type = trim($_GET['type'] ?? '');
+        $tri = $_GET['tri'] ?? 'recent';
+        $pp = (int)($_GET['pp'] ?? 1);
+
+        [$publications, $totalPub, $pagePub, $pagesPub] = $this->fetchGroupPublications($id, $q, $cat, $type, $tri, $pp, 4);
+        $qs = ['id' => $id, 'q' => $q, 'cat' => $cat, 'type' => $type, 'tri' => $tri];
+
+        $html = $this->renderPartial('front/_publications-list', [
+            'publications' => $publications,
+            'groupe'       => $groupe,
+            'currentUid'   => $this->uid
+        ]);
+        $paginationHtml = pagination($pagePub, $pagesPub, 'groupe-detail', $qs, 'pp');
+
+        $this->jsonResponse([
+            'html'           => $html,
+            'paginationHtml' => $paginationHtml,
+            'total'          => $totalPub
+        ]);
+    }
+
+    /**
+     * Endpoint AJAX pour la recherche instantanée de membres/utilisateurs sur le clavier
+     */
+    public function usersSearch(): void
+    {
+        $gid = (int)($_GET['id'] ?? 0);
+        $q = trim($_GET['q'] ?? '');
+        $like = '%' . $q . '%';
+
+        $users = $this->run(
+            "SELECT u.id, CONCAT(u.prenom, ' ', u.nom) AS nom_complet, u.identifiant, u.email,
+                    IF(EXISTS(SELECT 1 FROM invitation inv WHERE inv.id_groupe = :gid AND inv.id_invite = u.id AND inv.statut = 'en_attente'), 1, 0) AS deja_invite
+             FROM user u
+             WHERE u.role = 'patient'
+               AND u.id != :uid
+               AND u.id NOT IN (SELECT id_user FROM membre_groupe WHERE id_groupe = :gid AND statut = 'accepte')
+               AND (u.nom LIKE :q OR u.prenom LIKE :q OR u.identifiant LIKE :q OR CONCAT(u.prenom, ' ', u.nom) LIKE :q)
+             ORDER BY u.prenom, u.nom
+             LIMIT 20",
+            ['uid' => $this->uid, 'gid' => $gid, 'q' => $like]
+        )->fetchAll();
+
+        $this->jsonResponse(['users' => $users]);
     }
 
     public function join(): void
@@ -344,8 +576,8 @@ class GroupeController extends Controller
         $id = (int)($_POST['id'] ?? 0);
 
         $g = $this->trouverGroupe($id);
-        if (!$g) {
-            $this->flash('danger', 'Groupe introuvable.');
+        if (!$g || $g->getStatut() !== 'approuve') {
+            $this->flash('danger', 'Ce groupe n’est pas encore approuvé ou est introuvable.');
             $this->redirect('groupes');
         }
 
@@ -354,11 +586,12 @@ class GroupeController extends Controller
             $this->redirect('groupe-detail', ['id' => $id]);
         }
 
-        // Demande d'adhésion nécessitant l'acceptation de l'administrateur / créateur du groupe
-        $this->run("INSERT INTO membre_groupe (id_user, id_groupe, statut, date_demande, date_adhesion)
-                    VALUES (:uid, :gid, 'en_attente', NOW(), NULL)
-                    ON DUPLICATE KEY UPDATE statut = 'en_attente', date_demande = NOW()",
-                    ['uid' => $this->uid, 'gid' => $id]);
+        $this->run(
+            "INSERT INTO membre_groupe (id_user, id_groupe, statut, date_demande, date_adhesion)
+             VALUES (:uid, :gid, 'en_attente', NOW(), NULL)
+             ON DUPLICATE KEY UPDATE statut = 'en_attente', date_demande = NOW()",
+            ['uid' => $this->uid, 'gid' => $id]
+        );
 
         $this->flash('success', 'Votre demande d’adhésion a été envoyée au créateur du groupe. Vous recevrez l’accès dès son approbation.');
         $this->redirect('groupe-detail', ['id' => $id]);
@@ -445,17 +678,8 @@ class GroupeController extends Controller
         }
 
         $inviteeId = (int)($_POST['id_invite'] ?? 0);
-        $inviteeNameOrEmail = trim($_POST['invite_text'] ?? '');
-
-        if ($inviteeId === 0 && $inviteeNameOrEmail !== '') {
-            $found = $this->run("SELECT id FROM user WHERE role = 'patient' AND (identifiant = :v OR email = :v OR CONCAT(prenom, ' ', nom) LIKE :v)", ['v' => $inviteeNameOrEmail])->fetchColumn();
-            if ($found) {
-                $inviteeId = (int)$found;
-            }
-        }
-
         if ($inviteeId <= 0) {
-            $this->flash('danger', 'Veuillez sélectionner un membre valide de la plateforme.');
+            $this->flash('danger', 'Veuillez sélectionner un utilisateur valide de la plateforme.');
             $this->redirect('groupe-detail', ['id' => $gid]);
         }
 
@@ -470,10 +694,12 @@ class GroupeController extends Controller
             $this->redirect('groupe-detail', ['id' => $gid]);
         }
 
-        $this->run("INSERT INTO invitation (id_groupe, id_invite, id_inviteur, statut, date_invitation)
-                    VALUES (:g, :i, :u, 'en_attente', NOW())
-                    ON DUPLICATE KEY UPDATE date_invitation = NOW(), statut = 'en_attente'",
-                    ['g' => $gid, 'i' => $inviteeId, 'u' => $this->uid]);
+        $this->run(
+            "INSERT INTO invitation (id_groupe, id_invite, id_inviteur, statut, date_invitation)
+             VALUES (:g, :i, :u, 'en_attente', NOW())
+             ON DUPLICATE KEY UPDATE date_invitation = NOW(), statut = 'en_attente'",
+            ['g' => $gid, 'i' => $inviteeId, 'u' => $this->uid]
+        );
 
         $this->flash('success', 'Invitation envoyée avec succès au patient.');
         $this->redirect('groupe-detail', ['id' => $gid]);
@@ -486,10 +712,15 @@ class GroupeController extends Controller
                   (SELECT COUNT(*) FROM membre_groupe m WHERE m.id_groupe = g.id AND m.statut = 'accepte') AS nb_membres,
                   (SELECT m2.statut FROM membre_groupe m2 WHERE m2.id_groupe = g.id AND m2.id_user = $uid) AS statut_adhesion,
                   IF(g.id_createur = $uid, 1, 0) AS est_createur,
-                  IF(EXISTS(SELECT 1 FROM membre_groupe m3 WHERE m3.id_groupe = g.id AND m3.id_user = $uid AND m3.statut = 'accepte'), 1, 0) AS est_membre
+                  IF(EXISTS(SELECT 1 FROM membre_groupe m3 WHERE m3.id_groupe = g.id AND m3.id_user = $uid AND m3.statut = 'accepte'), 1, 0) AS est_membre,
+                  COUNT(DISTINCT p.id) AS nb_publications,
+                  COUNT(DISTINCT c.id) AS nb_commentaires
                 FROM groupe g
                 JOIN user u ON u.id = g.id_createur
-                WHERE g.id = :gid";
+                LEFT JOIN publication p ON p.id_groupe = g.id AND p.statut IN ('publiee', 'signalee')
+                LEFT JOIN commentaire c ON c.id_publication = p.id AND c.statut IN ('publie', 'signale')
+                WHERE g.id = :gid
+                GROUP BY g.id";
         $row = $this->run($sql, ['gid' => $id])->fetch();
         return $row ? $this->hydrateGroupe($row) : null;
     }

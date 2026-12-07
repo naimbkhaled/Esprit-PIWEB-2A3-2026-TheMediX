@@ -1,33 +1,51 @@
-<!-- ===== NAVBAR PATIENT ($currentPage) ===== -->
-<nav class="navbar navbar-expand-lg top sticky-top shadow-sm">
-  <div class="container">
-    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="<?= e(url('groupes')) ?>">
-      <i class="bi bi-heart-pulse text-hc fs-4"></i>
-      <span>THE MEDIX</span>
+<?php
+$userName = $user ? $user->getNomComplet() : 'Walid Sassi';
+$userIni = initials($userName);
+$userHue = avatar_hue($userName);
+$cur = $currentPage ?? '';
+$curOnglet = $_GET['onglet'] ?? 'tous';
+?>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="<?= e(url('groupes')) ?>">
+      <span class="logo"><svg class="ic"><use href="#i-pulse"/></svg></span>
+      <span>THE MEDIX</span><small>Patient</small>
     </a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#medixNav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="medixNav">
-      <ul class="navbar-nav me-auto ms-lg-4 gap-2">
-        <li class="nav-item">
-          <a class="nav-link<?= ($currentPage ?? '') === 'groupes' ? ' active fw-semibold' : '' ?>" href="<?= e(url('groupes')) ?>">
-            <i class="bi bi-people"></i> Groupes de soutien
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link<?= ($currentPage ?? '') === 'groupe-form' ? ' active fw-semibold' : '' ?>" href="<?= e(url('groupe-form')) ?>">
-            <i class="bi bi-plus-circle"></i> Créer un groupe
-          </a>
-        </li>
-      </ul>
-      <div class="d-flex align-items-center gap-3 mt-3 mt-lg-0">
-        <span class="badge bg-light text-dark border py-2 px-3 d-flex align-items-center gap-2">
-          <i class="bi bi-person-circle text-hc"></i>
-          <span><?= e($user ? $user->getNomComplet() : 'Espace Patient') ?></span>
-        </span>
-        <button id="themeToggle" class="btn btn-sm btn-outline-light" type="button" title="Basculer le thème clair/sombre"></button>
-      </div>
+
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="<?= e(url('groupes')) ?>" class="<?= ($cur === 'groupes' && $curOnglet === 'tous') ? 'on' : '' ?>">
+        <svg class="ic"><use href="#i-users"/></svg><span>Tous les groupes</span>
+      </a>
+      <a href="<?= e(url('groupes', ['onglet' => 'crees'])) ?>" class="<?= ($cur === 'groupes' && $curOnglet === 'crees') ? 'on' : '' ?>">
+        <svg class="ic"><use href="#i-shield"/></svg><span>Mes groupes créés</span>
+      </a>
+      <a href="<?= e(url('groupes', ['onglet' => 'rejoints'])) ?>" class="<?= ($cur === 'groupes' && $curOnglet === 'rejoints') ? 'on' : '' ?>">
+        <svg class="ic"><use href="#i-check"/></svg><span>Groupes rejoints</span>
+      </a>
+      <a href="<?= e(url('groupe-form')) ?>" class="<?= $cur === 'groupe-form' ? 'on' : '' ?>">
+        <svg class="ic"><use href="#i-plus"/></svg><span>Créer un groupe</span>
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <small class="eyebrow">Communauté santé</small>
+      <b style="font-size:13px">Espace Patient</b>
+      <small>Groupes validés, discussions et entraide bienveillante.</small>
     </div>
-  </div>
-</nav>
+  </aside>
+
+  <div class="wrap">
+    <header class="top">
+      <h1><?= e($pageHeading ?? 'Groupes de soutien') ?></h1>
+      <button class="ib" id="theme" type="button" title="Mode clair / sombre" aria-label="Mode clair / sombre">
+        <svg class="ic m"><use href="#i-moon"/></svg>
+        <svg class="ic s"><use href="#i-sun"/></svg>
+      </button>
+      <span class="me">
+        <span class="av" style="--h:<?= $userHue ?>"><?= e($userIni) ?></span>
+        <span>
+          <b><?= e($userName) ?></b>
+          <small>Patient · THE MEDIX</small>
+        </span>
+      </span>
+    </header>
