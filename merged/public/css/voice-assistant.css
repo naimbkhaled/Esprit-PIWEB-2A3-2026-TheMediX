@@ -1,0 +1,466 @@
+/* ==========================================================================
+   The MediX — Voice Accessibility Reader & Commands (Blind / Visually Impaired)
+   ========================================================================== */
+
+:root {
+  --mxv-bg: #ffffff;
+  --mxv-card: #f8fafc;
+  --mxv-fg: #0f172a;
+  --mxv-mu: #475569;
+  --mxv-bd: #cbd5e1;
+  --mxv-p: #0284c7;
+  --mxv-p2: #0f766e;
+  --mxv-bad: #dc2626;
+  --mxv-ok: #15803d;
+  --mxv-sh: 0 22px 50px -14px rgba(15, 23, 42, 0.34);
+}
+
+html.d {
+  --mxv-bg: #161b2e;
+  --mxv-card: #1e253d;
+  --mxv-fg: #f8fafc;
+  --mxv-mu: #94a3b8;
+  --mxv-bd: rgba(255, 255, 255, 0.16);
+  --mxv-p: #38bdf8;
+  --mxv-p2: #14b8a6;
+  --mxv-bad: #f87171;
+  --mxv-ok: #4ade80;
+  --mxv-sh: 0 24px 56px -14px rgba(0, 0, 0, 0.72);
+}
+
+/* High Contrast Mode for Visually Impaired Users */
+html.mxv-hc,
+html.mxv-hc body {
+  background: #000000 !important;
+  color: #ffff00 !important;
+}
+
+html.mxv-hc .card,
+html.mxv-hc .topbar,
+html.mxv-hc aside.mx-sidebar,
+html.mxv-hc .mxv-panel {
+  background: #0a0a0a !important;
+  color: #ffffff !important;
+  border: 2px solid #ffff00 !important;
+}
+
+html.mxv-hc a,
+html.mxv-hc button,
+html.mxv-hc input,
+html.mxv-hc select,
+html.mxv-hc textarea {
+  color: #ffff00 !important;
+  border-color: #ffff00 !important;
+}
+
+html.mxv-hc *:focus-visible {
+  outline: 4px solid #00ffff !important;
+  outline-offset: 2px !important;
+}
+
+html.mxv-sc {
+  filter: contrast(1.22);
+}
+
+.mxv-reading-highlight {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 3px !important;
+  border-radius: 6px;
+}
+
+/* Screen-reader live region */
+.mxv-live-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Floating Voice Dock (positioned to the left of Health AI FAB) */
+.mxv-root {
+  position: fixed;
+  right: 5.35rem;
+  bottom: 1.25rem;
+  z-index: 1190;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+.mxv-dock {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.mxv-fab {
+  position: relative;
+  width: 3.15rem;
+  height: 3.15rem;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--mxv-p), var(--mxv-p2));
+  box-shadow: 0 10px 26px -8px rgba(2, 132, 199, 0.55);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mxv-fab:hover,
+.mxv-fab:focus-visible {
+  transform: translateY(-2px) scale(1.05);
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.mxv-fab svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mxv-fab-mic.is-listening {
+  background: linear-gradient(135deg, #dc2626, #ea580c);
+  animation: mxvPulse 1.2s infinite ease-in-out;
+}
+
+.mxv-fab-read.is-speaking {
+  background: linear-gradient(135deg, #16a34a, #0d9488);
+}
+
+.mxv-badge-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 999px;
+  background: #facc15;
+  border: 2px solid var(--mxv-bg);
+  display: none;
+}
+
+.mxv-fab-mic.is-listening .mxv-badge-dot {
+  display: block;
+}
+
+@keyframes mxvPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65); }
+  50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+}
+
+/* Floating Assistant Panel */
+.mxv-panel {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 5.25rem;
+  width: min(25rem, calc(100vw - 2rem));
+  max-height: min(35rem, calc(100vh - 7rem));
+  display: flex;
+  flex-direction: column;
+  background: var(--mxv-bg);
+  color: var(--mxv-fg);
+  border: 2px solid var(--mxv-bd);
+  border-radius: 18px;
+  box-shadow: var(--mxv-sh);
+  overflow: hidden;
+  z-index: 1195;
+}
+
+.mxv-panel[hidden] {
+  display: none !important;
+}
+
+.mxv-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: linear-gradient(135deg, var(--mxv-p), var(--mxv-p2));
+  color: #ffffff;
+}
+
+.mxv-panel-head strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.mxv-panel-head small {
+  display: block;
+  font-size: 0.76rem;
+  opacity: 0.92;
+}
+
+.mxv-head-btns {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.mxv-icon-btn {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.mxv-icon-btn svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.mxv-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--mxv-card);
+  border-bottom: 1px solid var(--mxv-bd);
+}
+
+.mxv-qbtn {
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--mxv-bd);
+  background: var(--mxv-bg);
+  color: var(--mxv-fg);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mxv-qbtn[aria-pressed="true"] {
+  background: var(--mxv-p);
+  color: #ffffff;
+  border-color: var(--mxv-p);
+}
+
+.mxv-transcript {
+  flex: 1;
+  min-height: 9rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.mxv-msg {
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  max-width: 92%;
+}
+
+.mxv-msg.user {
+  align-self: flex-end;
+  background: var(--mxv-p);
+  color: #ffffff;
+}
+
+.mxv-msg.bot {
+  align-self: flex-start;
+  background: var(--mxv-card);
+  color: var(--mxv-fg);
+  border: 1px solid var(--mxv-bd);
+}
+
+.mxv-err {
+  padding: 0 0.85rem;
+  color: var(--mxv-bad);
+  font-size: 0.8rem;
+  min-height: 0.9rem;
+}
+
+.mxv-form {
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.65rem 0.85rem;
+  border-top: 1px solid var(--mxv-bd);
+  background: var(--mxv-bg);
+}
+
+.mxv-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--mxv-bd);
+  border-radius: 10px;
+  background: var(--mxv-card);
+  color: var(--mxv-fg);
+  font-size: 0.88rem;
+}
+
+.mxv-input.invalid {
+  border-color: var(--mxv-bad);
+}
+
+.mxv-send {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mxv-p);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mxv-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  background: var(--mxv-card);
+  border-top: 1px solid var(--mxv-bd);
+  font-size: 0.8rem;
+}
+
+.mxv-panel-foot a,
+.mxv-link-btn {
+  color: var(--mxv-p);
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: none;
+}
+
+/* Front Office & Back Office Layout Helpers */
+.mxv-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.mxv-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.mxv-kpi {
+  display: block;
+  font-size: 1.85rem;
+  font-weight: 800;
+  margin: 0.25rem 0;
+}
+
+.mxv-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.mxv-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.mxv-check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.mxv-check input {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.mxv-result-box {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--mxv-p);
+  background: var(--mxv-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mxv-subhead {
+  margin-top: 1.15rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.mxv-shortcut-list {
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.mxv-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.mxv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.mxv-table th,
+.mxv-table td {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--mxv-bd);
+  vertical-align: top;
+}
+
+.mxv-inline-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.mxv-inline-acts form {
+  display: inline-flex;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .mxv-grid-2,
+  .mxv-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .mxv-root {
+    right: 4.85rem;
+    bottom: 0.95rem;
+  }
+  .mxv-fab {
+    width: 2.85rem;
+    height: 2.85rem;
+  }
+}

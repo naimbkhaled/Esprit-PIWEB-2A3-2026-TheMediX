@@ -1,0 +1,9 @@
+$radius: 20px;
+$rail-width: 4.2rem;
+$panel-width: 15.5rem;
+
+:root {
+    --radius: #{$radius};
+    --rail-w: #{$rail-width};
+    --panel-w: #{$panel-width};
+}

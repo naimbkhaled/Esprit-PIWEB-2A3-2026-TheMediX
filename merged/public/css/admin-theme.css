@@ -1,0 +1,358 @@
+/* ==========================================================================
+   The MediX — Admin Space Theme (CSS-only visual distinction)
+   Loaded ONLY when MergedAuth::role() === 'admin'.
+   Does NOT affect patient or doctor views.
+   ========================================================================== */
+
+:root {
+  /* Same clean MediX OKLCH language, shifted to an executive slate-indigo palette */
+  --bg: oklch(.975 .008 265);
+  --fg: oklch(.145 .04 265);
+  --card: oklch(1 0 0);
+  --p: oklch(.54 .18 268);
+  --p2: oklch(.44 .19 292);
+  --mu: oklch(.5 .04 262);
+  --bd: oklch(.89 .018 268);
+  --g1: oklch(.78 .11 268 / 28%);
+  --g2: oklch(.78 .1 295 / 22%);
+  --soft: color-mix(in oklab, var(--p) 9%, var(--bg));
+  --shadow: 0 12px 30px -14px oklch(.2 .05 268 / 14%);
+  --shadow-lg: 0 24px 56px -20px oklch(.35 .14 268 / 24%);
+
+  /* Distinctive dark obsidian-slate sidebar for Back Office / Admin */
+  --mx-bg: #111827;
+  --mx-fg: #f8fafc;
+  --mx-mu: #94a3b8;
+  --mx-bd: rgba(255, 255, 255, 0.1);
+  --mx-soft: rgba(99, 102, 241, 0.18);
+  --mx-p: #818cf8;
+  --mx-p2: #6366f1;
+  --mx-bad: #f87171;
+  --mx-sh: 0 18px 42px -18px rgba(15, 23, 42, 0.65);
+}
+
+html.d {
+  --bg: oklch(.11 .025 268);
+  --fg: oklch(.975 .005 255);
+  --card: oklch(.185 .035 268);
+  --p: oklch(.66 .2 272);
+  --p2: oklch(.54 .2 295);
+  --mu: oklch(.72 .035 262);
+  --bd: oklch(1 0 0 / 14%);
+  --g1: oklch(.42 .18 272 / 38%);
+  --g2: oklch(.34 .16 295 / 32%);
+  --soft: color-mix(in oklab, var(--p) 15%, var(--bg));
+  --shadow: 0 14px 34px -12px oklch(0 0 0 / 50%);
+
+  --mx-bg: #0b1020;
+  --mx-fg: #f1f5f9;
+  --mx-mu: #94a3b8;
+  --mx-bd: rgba(255, 255, 255, 0.09);
+  --mx-soft: rgba(129, 140, 248, 0.18);
+  --mx-p: #a5b4fc;
+  --mx-p2: #6366f1;
+  --mx-bad: #fca5a5;
+}
+
+/* Admin Sidebar visual refinement */
+aside.mx-sidebar {
+  border-top: 3px solid var(--mx-p2);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
+aside.mx-sidebar .mx-brand-mark {
+  background: linear-gradient(135deg, #6366f1, #7c3aed);
+  box-shadow: 0 8px 22px -6px rgba(99, 102, 241, 0.65);
+}
+
+aside.mx-sidebar .mx-user-card {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(124, 58, 237, 0.12));
+  border-color: rgba(129, 140, 248, 0.28);
+}
+
+aside.mx-sidebar .mx-user-av {
+  background: linear-gradient(135deg, #6366f1, #7c3aed);
+  box-shadow: 0 4px 14px -4px rgba(99, 102, 241, 0.7);
+}
+
+aside.mx-sidebar .mx-user-meta span {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-top: 0.15rem;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #e0e7ff;
+  background: rgba(99, 102, 241, 0.32);
+  border: 1px solid rgba(165, 180, 252, 0.3);
+}
+
+aside.mx-sidebar .mx-section-label {
+  color: #64748b;
+  letter-spacing: 0.1em;
+}
+
+aside.mx-sidebar .mx-task-group.is-open {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+aside.mx-sidebar .mx-subnav {
+  border-left-color: rgba(129, 140, 248, 0.32);
+}
+
+aside.mx-sidebar a.mx-home-link.is-active,
+aside.mx-sidebar .mx-task-group.is-current > .mx-task-row a.mx-task-link {
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  box-shadow: 0 8px 20px -8px rgba(99, 102, 241, 0.75);
+}
+
+aside.mx-sidebar a.mx-sublink.is-active {
+  color: #c7d2fe !important;
+  background: rgba(99, 102, 241, 0.22) !important;
+}
+
+aside.mx-sidebar .mx-badge {
+  background: rgba(248, 113, 113, 0.22);
+  color: #fca5a5;
+}
+
+aside.mx-sidebar a.mx-logout-link:hover {
+  background: rgba(248, 113, 113, 0.14) !important;
+}
+
+/* Admin Topbar subtle accent */
+.topbar {
+  border-bottom: 2px solid color-mix(in oklab, var(--p) 25%, var(--bd));
+  box-shadow: 0 4px 18px -14px oklch(.2 .06 268 / 22%);
+}
+
+.topbar-title {
+  letter-spacing: -0.015em;
+}
+
+/* Admin Cards & Dashboard Console look */
+.card {
+  border-color: var(--bd);
+  border-top: 3px solid color-mix(in oklab, var(--p) 45%, transparent);
+}
+
+.kpi {
+  border-top: 3px solid var(--p);
+}
+
+.hub-card {
+  border-left: 3px solid var(--p);
+  position: relative;
+  overflow: hidden;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.hub-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--p);
+  box-shadow: var(--shadow-lg);
+}
+
+.hub-card .eyebrow {
+  color: var(--p);
+}
+
+/* Crisp admin data tables */
+.tw table thead th,
+.card table thead th {
+  background: color-mix(in oklab, var(--p) 7%, var(--card));
+}
+
+/* Admin role chip in topbar and welcome card (keep status .chip.bad red inside tables/alerts) */
+.topbar-right > .chip.bad,
+.card-head > .chip.bad {
+  background: color-mix(in oklab, var(--p) 14%, transparent);
+  color: var(--p);
+  border-color: color-mix(in oklab, var(--p) 35%, transparent);
+}
+
+/* ==========================================================================
+   Admin Top Navigation Bar (desktop >= 961px, CSS-only)
+   Mobile (<= 960px) keeps the existing slide-in drawer untouched.
+   ========================================================================== */
+@media (min-width: 961px) {
+  .mx-shell,
+  .shell,
+  body.mx-body-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+  }
+
+  aside.mx-sidebar {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 950;
+    align-self: start;
+    height: auto;
+    width: 100% !important;
+    max-width: 100%;
+    padding: 0.6rem 1.35rem 0.55rem;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.45rem 0.85rem;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--mx-bd) !important;
+    overflow: visible;
+    box-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.55);
+  }
+
+  /* Keep the inner page header from competing with the sticky top navbar */
+  .topbar,
+  header.top {
+    position: relative;
+    top: auto;
+    z-index: 10;
+  }
+
+  aside.mx-sidebar .mx-sb-head {
+    order: 1;
+    padding: 0;
+    border: 0;
+    flex: 0 0 auto;
+  }
+
+  aside.mx-sidebar .mx-user-card {
+    order: 3;
+    margin-left: auto;
+    padding: 0.28rem 0.65rem 0.28rem 0.35rem;
+    border-radius: 999px;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+  }
+
+  aside.mx-sidebar .mx-user-av {
+    width: 1.85rem;
+    height: 1.85rem;
+    flex: 0 0 1.85rem;
+    font-size: 0.72rem;
+  }
+
+  aside.mx-sidebar .mx-user-meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  aside.mx-sidebar .mx-user-meta span {
+    margin-top: 0;
+  }
+
+  aside.mx-sidebar .mx-sb-foot {
+    order: 4;
+    padding: 0;
+    border: 0;
+    flex: 0 0 auto;
+  }
+
+  aside.mx-sidebar a.mx-logout-link {
+    padding: 0.42rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid rgba(248, 113, 113, 0.28);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  aside.mx-sidebar .mx-nav-scroll {
+    order: 5;
+    flex: 1 0 100%;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.48rem 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: visible;
+    min-height: auto;
+  }
+
+  aside.mx-sidebar .mx-section-label {
+    display: none;
+  }
+
+  aside.mx-sidebar a.mx-home-link {
+    order: 1;
+    flex: 0 0 auto;
+    padding: 0.42rem 0.75rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  aside.mx-sidebar .mx-task-group {
+    display: contents;
+  }
+
+  aside.mx-sidebar .mx-task-row {
+    order: 2;
+    flex: 0 0 auto;
+    gap: 0.1rem;
+    border-radius: 11px;
+  }
+
+  aside.mx-sidebar .mx-task-group.is-open > .mx-task-row {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  aside.mx-sidebar a.mx-task-link {
+    flex: 0 0 auto;
+    min-width: auto;
+    padding: 0.42rem 0.68rem;
+    font-size: 0.82rem;
+    gap: 0.45rem;
+    white-space: nowrap;
+  }
+
+  aside.mx-sidebar button.mx-task-toggle {
+    width: 1.55rem;
+    height: 1.55rem;
+    flex: 0 0 1.55rem;
+    border-radius: 8px;
+  }
+
+  aside.mx-sidebar .mx-task-group.is-open .mx-subnav {
+    order: 10;
+    flex: 1 0 100%;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0.35rem 0 0;
+    padding: 0.45rem 0 0.05rem;
+    border-left: 0;
+    border-top: 1px dashed rgba(129, 140, 248, 0.28);
+  }
+
+  aside.mx-sidebar a.mx-sublink {
+    flex: 0 0 auto;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.79rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    white-space: nowrap;
+  }
+
+  aside.mx-sidebar a.mx-sublink.is-active {
+    border-color: rgba(129, 140, 248, 0.42);
+  }
+}
+
+@media print {
+  aside.mx-sidebar {
+    border-top: 0;
+    box-shadow: none;
+  }
+
+  .card,
+  .kpi,
+  .hub-card {
+    border-top: 1px solid #ccc;
+    border-left: 1px solid #ccc;
+  }
+}
